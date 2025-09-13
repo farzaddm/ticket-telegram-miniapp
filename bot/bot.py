@@ -1,6 +1,9 @@
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup, WebAppInfo
 from telegram.ext import Application, CommandHandler, ContextTypes
 import os
+from dotenv import load_dotenv
+load_dotenv()
+
 import logging
 logging.basicConfig(
     format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
@@ -8,13 +11,12 @@ logging.basicConfig(
 )
 
 WELLCOME_PIC = "pictures/gift.jpg"
-TOKEN = os.getenv("TOKEN")
-
+TOKEN = os.getenv("BOT_TOKEN")
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     keyboard = [
         [
-            InlineKeyboardButton("Start app", web_app=WebAppInfo(url="https://a9a190ca5d42.ngrok-free.app")),  
+            InlineKeyboardButton("Open app", web_app=WebAppInfo(url="https://a9a190ca5d42.ngrok-free.app")),  
             InlineKeyboardButton("Subscribe channel", url="https://t.me/TournamentGift"),
         ]
     ]
