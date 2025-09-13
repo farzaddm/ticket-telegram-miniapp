@@ -1,6 +1,5 @@
-from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
+from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup, WebAppInfo
 from telegram.ext import Application, CommandHandler, ContextTypes
-# from telegram.utils.request import Request
 
 import logging
 logging.basicConfig(
@@ -16,8 +15,8 @@ TOKEN = "7661693559:AAHYvb9lY5uxs6ov4EOcM0BKbZ9X7whz4kU"
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     keyboard = [
         [
-            InlineKeyboardButton("🚀 Start the app", url="https://t.me/YourMiniAppBot"),  
-            InlineKeyboardButton("📢 Subscribe channel", url="https://t.me/TournamentGift"),
+            InlineKeyboardButton("Start app", web_app=WebAppInfo(url="https://a9a190ca5d42.ngrok-free.app")),  
+            InlineKeyboardButton("Subscribe channel", url="https://t.me/TournamentGift"),
         ]
     ]
     reply_markup = InlineKeyboardMarkup(keyboard)
