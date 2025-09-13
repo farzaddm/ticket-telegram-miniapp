@@ -1,6 +1,6 @@
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup, WebAppInfo
 from telegram.ext import Application, CommandHandler, ContextTypes
-
+import os
 import logging
 logging.basicConfig(
     format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
@@ -8,8 +8,7 @@ logging.basicConfig(
 )
 
 WELLCOME_PIC = "pictures/gift.jpg"
-TOKEN = "7661693559:AAHYvb9lY5uxs6ov4EOcM0BKbZ9X7whz4kU"
-
+TOKEN = os.getenv("TOKEN")
 
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -23,7 +22,7 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     await update.message.reply_photo(
         photo=open(WELLCOME_PIC, "rb"),
-        caption="👋 Welcome to my mini app!",
+        caption="Welcome to my mini app! 👋",
         reply_markup=reply_markup
     )
 
