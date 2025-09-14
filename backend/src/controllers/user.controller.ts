@@ -55,7 +55,6 @@ export class UserController {
         currency,
       });
       await ticketRepo.save(ticket);
-      logger.info(`[BUY_TICKET] Created pending ticket ${ticket.id} for user ${telegramId}`);
 
       const paymentLink = await paymentService.createPaymentLink(
         ticket.id.toString(),

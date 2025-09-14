@@ -25,8 +25,6 @@ export class PaymentService {
 
     const data = await res.json();
     if (!data.ok) throw new Error(data.description);
-
-    logger.info(`[PAYMENT_SERVICE] Invoice link: ${data.result}`);
     return data.result as string; // invoice link
   }
 
@@ -58,6 +56,8 @@ export class PaymentService {
         },
       });
 
+      console.log(response);
+
       if (!response.ok) {
         const errorData = await response.json();
         logger.error(`[PAYMENT_SERVICE] Failed to fetch transactions: ${errorData.message}`);
@@ -66,6 +66,7 @@ export class PaymentService {
         );
       }
       const data = await response.json();
+      console.log(data);
 
       const transaction = data.transactions.find((tx: any) => {
         // Find the transaction that has the ticketId in its comment
