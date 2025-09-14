@@ -1,0 +1,13 @@
+### user launch the app - without hash
+POST http://localhost:3001/api/app/launch
+Content-Type: application/json
+
+{
+    "telegramId": "12",
+    "firstName": "mmd",
+    "lastName": "mmdi",
+    "username": "u1"
+}
+
+### but ticket (get payment link)
+GET http://localhost:3001/api/user/12/buy?currency=stars

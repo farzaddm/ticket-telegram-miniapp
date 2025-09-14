@@ -1,20 +1,20 @@
 import "reflect-metadata";
 import express from "express";
 import { AppDataSource } from "./data-source";
+import { setupRoutes } from "./routers/index.routes";
 
 const app = express();
 app.use(express.json());
 
-app.get("/", (req, res) => {
-  res.send("Hello, Tournament Backend 🚀");
-});
+setupRoutes(app);
 
+const PORT = process.env.PORT
 AppDataSource.initialize()
   .then(() => {
     console.log("✅ Database connected");
 
-    app.listen(3000, () => {
-      console.log("🚀 Server running at http://localhost:3000");
+    app.listen(PORT, () => {
+      console.log(`🚀 Server running at http://localhost:${PORT}`);
     });
   })
   .catch((err) => {
