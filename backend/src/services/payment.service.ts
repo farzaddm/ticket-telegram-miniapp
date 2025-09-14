@@ -1,14 +1,11 @@
-import { AppDataSource } from "../data-source";
-import { CurrencyType, Ticket, TicketStatus } from "../entities/ticket.entity";
-import { User } from "../entities/user.entity";
+import { CurrencyType } from "../entities/ticket.entity";
+import logger from "../utils/logger";
 
 const BOT_TOKEN = process.env.BOT_TOKEN!;
 const TON_WALLET = process.env.TON_WALLET!; // your TON wallet address
 
 export class PaymentService {
   private async createStarsInvoice(orderId: string) {
-    console.log(BOT_TOKEN);
-    
     const url = `https://api.telegram.org/bot${BOT_TOKEN}/createInvoiceLink`;
 
     const body = {
@@ -27,8 +24,9 @@ export class PaymentService {
     });
 
     const data = await res.json();
-    console.log(data)
     if (!data.ok) throw new Error(data.description);
+
+    logger.info(`[PAYMENT_SERVICE] Invoice link: ${data.result}`);
     return data.result as string; // invoice link
   }
 
@@ -39,6 +37,7 @@ export class PaymentService {
   }
 
   async createPaymentLink(orderId: string, currency: CurrencyType) {
+    logger.info(`[PAYMENT_SERVICE] Creating payment link for order ID: ${orderId} with currency: ${currency}`);
     if (currency === CurrencyType.STARS) {
       return this.createStarsInvoice(orderId);
     }
@@ -48,32 +47,41 @@ export class PaymentService {
     throw new Error("Unsupported currency");
   }
 
-  async verifyPayment(
-    orderId: string,
-    currency: CurrencyType
-  ): Promise<boolean> {
-    if (currency === CurrencyType.STARS) {
-      const ticketRepo = AppDataSource.getRepository(Ticket);
-      const userRepo = AppDataSource.getRepository(User);
-      const ticket = await ticketRepo.findOne({
-        where: { id: parseInt(orderId) },
-        relations: ["user"],
+  public async verifyTonPayment(ticketId: string): Promise<boolean> {
+    const url = `https://tonapi.io/v2/blockchain/accounts/${TON_WALLET}/transactions`;
+    const TON_API_KEY = process.env.TON_API_KEY;
+    try {
+      const response = await fetch(url, {
+        method: "GET",
+        headers: {
+          Authorization: `Bearer ${TON_API_KEY}`,
+        },
       });
-      ticket!.status = TicketStatus.PAID;
-      await ticketRepo.save(ticket as Ticket);
 
-      const user = await userRepo.findOne({
-        where: { telegramId: ticket?.user.telegramId },
+      if (!response.ok) {
+        const errorData = await response.json();
+        logger.error(`[PAYMENT_SERVICE] Failed to fetch transactions: ${errorData.message}`);
+        throw new Error(
+          `HTTP error! status: ${response.status}, message: ${errorData.message}`
+        );
+      }
+      const data = await response.json();
+
+      const transaction = data.transactions.find((tx: any) => {
+        // Find the transaction that has the ticketId in its comment
+        const comment = tx.in_msg?.message;
+
+        // We also check the value to ensure the correct amount was sent
+        const value = tx.in_msg?.value;
+        const requiredAmountNanoTon = 1000000000; // 1 TON in nanoTONs
+
+        return comment === ticketId && value >= requiredAmountNanoTon;
       });
-      user!.yellowTickets += 1;
-      user!.totalTicketsBought += 1;
-      await userRepo.save(user as User);
-      return true;
+      logger.info(`[PAYMENT_SERVICE] TON payment verification for ticket ID ${ticketId}: ${!!transaction}`);
+      return !!transaction;
+    } catch (error: any) {
+      logger.error(`[PAYMENT_SERVICE] Failed to verify TON payment: ${error.message}`);
+      return false;
     }
-    if (currency === CurrencyType.TON) {
-      // TODO: implement tonapi.io check
-      return true;
-    }
-    return false;
   }
 }

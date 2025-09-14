@@ -1,7 +1,8 @@
 import { Request, Response } from "express";
 import { AppDataSource } from "../data-source";
-import { Ticket, TicketStatus, CurrencyType } from "../entities/ticket.entity";
+import { Ticket, TicketStatus } from "../entities/ticket.entity";
 import { User } from "../entities/user.entity";
+import logger from "../utils/logger";
 
 const WEBHOOK_SECRET = process.env.TELEGRAM_WEBHOOK_SECRET;
 
@@ -18,6 +19,7 @@ export class WebhookController {
     if (update.message?.successful_payment) {
       const { invoice_payload } = update.message.successful_payment;
       const ticketId = parseInt(invoice_payload);
+      logger.info(`[STARS_WEBHOOK] Received payment for ticket ID: ${ticketId}`);
 
       const queryRunner = AppDataSource.createQueryRunner();
       await queryRunner.connect();
@@ -47,15 +49,15 @@ export class WebhookController {
             await userRepo.save(user);
           }
 
-          console.log(`Ticket ${ticketId} successfully paid and user updated.`);
+          logger.info(`[STARS_WEBHOOK] Ticket ${ticketId} marked as PAID and user ${user?.username} updated.`);
           await queryRunner.commitTransaction();
         } else {
-          console.warn(`Webhook ignored: Ticket ${ticketId} not found or already processed.`);
+          logger.warning(`[STARS_WEBHOOK] Webhook ignored: Ticket ${ticketId} not found or already processed.`);
           await queryRunner.rollbackTransaction();
         }
       } catch (error) {
         await queryRunner.rollbackTransaction();
-        console.error("Error processing Stars webhook:", error);
+        logger.error(`[STARS_WEBHOOK] Error processing payment for ticket ID ${ticketId}: ${error}`);
       } finally {
         await queryRunner.release();
       }

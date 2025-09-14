@@ -2,21 +2,27 @@ import "reflect-metadata";
 import express from "express";
 import { AppDataSource } from "./data-source";
 import { setupRoutes } from "./routers/index.routes";
+import morgan from "morgan";
+import logger from "./utils/logger";
+import helmet from "helmet";
+import dotenv from "dotenv";
+dotenv.config();
 
 const app = express();
+app.use(helmet());
+app.use(morgan("dev"));
 app.use(express.json());
 
 setupRoutes(app);
 
-const PORT = process.env.PORT
+const PORT = process.env.PORT || 3000;
 AppDataSource.initialize()
   .then(() => {
-    console.log("✅ Database connected");
-
+    logger.info("✅ Database connected");
     app.listen(PORT, () => {
-      console.log(`🚀 Server running at http://localhost:${PORT}`);
+      logger.info(`🚀 Server running at http://localhost:${PORT}`);
     });
   })
   .catch((err) => {
-    console.error("❌ Error during Data Source initialization:", err);
+    logger.error("❌ Error during Data Source initialization:", err);
   });

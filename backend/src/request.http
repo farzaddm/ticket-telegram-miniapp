@@ -9,5 +9,8 @@ Content-Type: application/json
     "username": "u1"
 }
 
-### but ticket (get payment link)
+### but ticket star (get payment link)
 GET http://localhost:3001/api/user/12/buy?currency=stars
+
+### but ticket ton (get payment link)
+GET http://localhost:3001/api/user/12/buy?currency=ton
