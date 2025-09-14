@@ -1,5 +1,13 @@
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup, WebAppInfo
-from telegram.ext import Application, CommandHandler, ContextTypes
+from telegram.ext import (
+    Application,
+    CommandHandler,
+    ContextTypes,
+    ConversationHandler,
+    MessageHandler,
+    CallbackQueryHandler,
+    filters,
+)
 import os
 from dotenv import load_dotenv
 load_dotenv()
@@ -12,6 +20,16 @@ logging.basicConfig(
 
 WELLCOME_PIC = "pictures/gift.jpg"
 TOKEN = os.getenv("BOT_TOKEN")
+ADMIN_PASSWORD = "1234"
+
+ADMIN_AUTH, MENU, START_TOURNAMENT, USERS_INFO = range(4)
+
+def admin_menu_keyboard():
+    return InlineKeyboardMarkup([
+        [InlineKeyboardButton("Start Tournament", callback_data="start_tournament")],
+        [InlineKeyboardButton("See Users Info", callback_data="users_info")],
+        [InlineKeyboardButton("🚪 Exit Admin Mode", callback_data="exit_admin")]
+    ])
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     keyboard = [
@@ -28,9 +46,96 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
         reply_markup=reply_markup
     )
 
+# Admin command entry
+async def admin_entry(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    await update.message.reply_text("🔑 Please enter the admin password:")
+    return ADMIN_AUTH
+
+
+# Handle password
+async def check_password(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if update.message.text == ADMIN_PASSWORD:
+        await update.message.reply_text("✅ Access granted.")
+        await update.message.reply_text("📋 Admin Menu:", 
+                                        reply_markup=admin_menu_keyboard())
+        return MENU
+    else:
+        await update.message.reply_text("❌ Wrong password. Access denied.")
+        return ConversationHandler.END
+
+
+# Handle admin menu + back + exit
+async def menu_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    query = update.callback_query
+    await query.answer()
+
+    if query.data == "start_tournament":
+        await query.edit_message_text(
+            "🎫 Enter the start ticket number (or type '0'):",
+            reply_markup=InlineKeyboardMarkup([
+                [InlineKeyboardButton("⬅️ Back to Menu", callback_data="back_to_menu")],
+            ])
+        )
+        return START_TOURNAMENT
+
+    elif query.data == "users_info":
+        # Replace with DB fetch later
+        await query.edit_message_text(
+            "👥 Users Info:\n- User1\n- User2\n- User3",
+            reply_markup=InlineKeyboardMarkup([
+                [InlineKeyboardButton("⬅️ Back to Menu", callback_data="back_to_menu")],
+            ])
+        )
+        return USERS_INFO
+
+    elif query.data == "back_to_menu":
+        await query.edit_message_text("📋 Admin Menu:", reply_markup=admin_menu_keyboard())
+        return MENU
+
+    elif query.data == "exit_admin":
+        await query.edit_message_text("🚪 Exiting admin mode. Bye!")
+        return ConversationHandler.END
+
+
+# Handle start tournament ticket input
+async def start_tournament(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    ticket = update.message.text.strip()
+    if ticket.lower() == "0":
+        ticket = "1000"  # your default
+    await update.message.reply_text(
+        f"🏆 Tournament started with ticket #{ticket}",
+    )
+    return MENU
+
+
+# Cancel handler
+async def cancel(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    await update.message.reply_text("🚪 Exiting admin mode.")
+    return ConversationHandler.END
+
+
+
 def main():
     app = Application.builder().token(TOKEN).build()
     app.add_handler(CommandHandler("start", start))
+    
+    # Admin conversation
+    admin_conv = ConversationHandler(
+        entry_points=[CommandHandler("admin", admin_entry)],
+        states={
+            ADMIN_AUTH: [MessageHandler(filters.TEXT & ~filters.COMMAND, check_password)],
+            MENU: [CallbackQueryHandler(menu_handler)],
+            START_TOURNAMENT: [
+                MessageHandler(filters.TEXT & ~filters.COMMAND, start_tournament),
+                CallbackQueryHandler(menu_handler, pattern="back_to_menu"),
+            ],
+            USERS_INFO: [CallbackQueryHandler(menu_handler, pattern="back_to_menu")],
+        },
+        fallbacks=[CommandHandler("cancel", cancel)],
+    )
+
+    app.add_handler(admin_conv)
+    
     print("stating bot...")
     app.run_polling()
 
