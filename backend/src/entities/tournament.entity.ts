@@ -1,6 +1,11 @@
 import { Entity, PrimaryGeneratedColumn, Column, OneToMany } from "typeorm";
 import { Ticket } from "./ticket.entity";
 
+export enum tournamentStatus {
+  ACTIVE = "active",
+  FINISHED = "finished"
+}
+
 @Entity()
 export class Tournament {
   @PrimaryGeneratedColumn("uuid")
@@ -9,8 +14,8 @@ export class Tournament {
   @Column({ type: "timestamp" })
   startDate!: Date;
 
-  @Column({ default: true })
-  status!: boolean;
+  @Column({ type: "enum", enum: tournamentStatus, default: tournamentStatus.ACTIVE })
+  status!: tournamentStatus;
 
   @Column({ default: 2500 })
   totalTickets!: number;

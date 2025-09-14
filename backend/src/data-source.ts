@@ -2,6 +2,8 @@ import "reflect-metadata";
 import { DataSource } from "typeorm";
 import { User } from "./entities/user.entity";
 import * as dotenv from "dotenv";
+import { Ticket } from "./entities/ticket.entity";
+import { Tournament } from "./entities/tournament.entity";
 dotenv.config();
 
 export const AppDataSource = new DataSource({
@@ -12,8 +14,8 @@ export const AppDataSource = new DataSource({
   password: process.env.DB_PASSWORD,
   database: process.env.DB_DATABASE_NAME,
   synchronize: true, // only for dev! use migrations in prod
-  logging: true,
-  entities: [User],
+  // logging: true,
+  entities: [User, Ticket, Tournament],
   // entities: [User, Tournament, Purchase, Referral], --- IGNORE ---
   migrations: ["src/migrations/*.ts"],
   subscribers: [],

@@ -12,10 +12,11 @@ export enum CurrencyType {
   STARS = "stars",
   TON = "ton",
 }
-
-export enum TicketTransactionType {
-  BUY = "buy",
-  SELL = "sell",
+export enum TicketStatus {
+  PENDING = "pending",
+  PAID = "paid",
+  FAILED = "failed",
+  REFUNDED = "refunded",
 }
 
 @Entity()
@@ -32,8 +33,8 @@ export class Ticket {
   @Column({ type: "enum", enum: CurrencyType })
   currency!: string;
 
-  @Column({ type: "enum", enum: TicketTransactionType })
-  type!: string;
+  @Column({ type: "enum", enum: TicketStatus, default: TicketStatus.PENDING })
+  status!: TicketStatus;
 
   @CreateDateColumn()
   createdAt!: Date;

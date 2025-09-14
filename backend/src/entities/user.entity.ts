@@ -1,10 +1,10 @@
-import { Entity, PrimaryGeneratedColumn, Column, OneToMany } from "typeorm";
+import { Entity, Column, OneToMany, PrimaryColumn } from "typeorm";
 import { Ticket } from "./ticket.entity";
 
 @Entity()
 export class User {
-  @PrimaryGeneratedColumn("uuid")
-  id!: number;
+  @PrimaryColumn()
+  telegramId!: string;
 
   @Column()
   firstName!: string;
@@ -12,8 +12,6 @@ export class User {
   @Column({ nullable: true })
   lastName!: string;
 
-  @Column({ unique: true })
-  telegramId!: string;
 
   @Column({ nullable: false, unique: true })
   username!: string;
