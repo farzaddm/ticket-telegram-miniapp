@@ -22,12 +22,13 @@ WELLCOME_PIC = "pictures/gift.jpg"
 TOKEN = os.getenv("BOT_TOKEN")
 ADMIN_PASSWORD = "1234"
 
-ADMIN_AUTH, MENU, START_TOURNAMENT, USERS_INFO = range(4)
+ADMIN_AUTH, MENU, START_TOURNAMENT, USERS_INFO, SEND_USER_ID, SEND_USER_MESSAGE = range(6)
 
 def admin_menu_keyboard():
     return InlineKeyboardMarkup([
         [InlineKeyboardButton("Start Tournament", callback_data="start_tournament")],
         [InlineKeyboardButton("See Users Info", callback_data="users_info")],
+        [InlineKeyboardButton("Send Message to User", callback_data="send_message")],
         [InlineKeyboardButton("🚪 Exit Admin Mode", callback_data="exit_admin")]
     ])
 
@@ -46,13 +47,12 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
         reply_markup=reply_markup
     )
 
-# Admin command entry
+# ----------------------- ADMIN PANEL ------------------------
 async def admin_entry(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text("🔑 Please enter the admin password:")
     return ADMIN_AUTH
 
 
-# Handle password
 async def check_password(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if update.message.text == ADMIN_PASSWORD:
         await update.message.reply_text("✅ Access granted.")
@@ -64,14 +64,13 @@ async def check_password(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return ConversationHandler.END
 
 
-# Handle admin menu + back + exit
 async def menu_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
     await query.answer()
 
     if query.data == "start_tournament":
         await query.edit_message_text(
-            "🎫 Enter the start ticket number (or type '0'):",
+            "🎫 Enter the start ticket number (or type '0' for default):",
             reply_markup=InlineKeyboardMarkup([
                 [InlineKeyboardButton("⬅️ Back to Menu", callback_data="back_to_menu")],
             ])
@@ -79,7 +78,6 @@ async def menu_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return START_TOURNAMENT
 
     elif query.data == "users_info":
-        # Replace with DB fetch later
         await query.edit_message_text(
             "👥 Users Info:\n- User1\n- User2\n- User3",
             reply_markup=InlineKeyboardMarkup([
@@ -87,6 +85,15 @@ async def menu_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
             ])
         )
         return USERS_INFO
+
+    elif query.data == "send_message":
+        await query.edit_message_text(
+            "✉️ Please enter the User ID you want to send a message to:",
+            reply_markup=InlineKeyboardMarkup([
+                [InlineKeyboardButton("⬅️ Back to Menu", callback_data="back_to_menu")],
+            ])
+        )
+        return SEND_USER_ID
 
     elif query.data == "back_to_menu":
         await query.edit_message_text("📋 Admin Menu:", reply_markup=admin_menu_keyboard())
@@ -97,18 +104,42 @@ async def menu_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return ConversationHandler.END
 
 
-# Handle start tournament ticket input
 async def start_tournament(update: Update, context: ContextTypes.DEFAULT_TYPE):
     ticket = update.message.text.strip()
     if ticket.lower() == "0":
-        ticket = "1000"  # your default
+        ticket = "1000"
     await update.message.reply_text(
         f"🏆 Tournament started with ticket #{ticket}",
     )
+    await update.message.reply_text("📋 Admin Menu:", reply_markup=admin_menu_keyboard())
     return MENU
 
 
-# Cancel handler
+async def get_user_id(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    user_id = update.message.text.strip()
+
+    context.user_data["target_user_id"] = int(user_id)
+    await update.message.reply_text(
+        "✅ Got the User ID.\n\nNow enter the message you want to send:",
+    )
+    return SEND_USER_MESSAGE
+
+
+async def get_user_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    message_text = update.message.text
+    user_id = context.user_data.get("target_user_id")
+
+    try:
+        await context.bot.send_message(chat_id=user_id, text=message_text)
+        await update.message.reply_text("✅ Message sent successfully!")
+    except Exception as e:
+        await update.message.reply_text(f"❌ Failed to send message: {e}")
+
+    await update.message.reply_text("📋 Admin Menu:", reply_markup=admin_menu_keyboard())
+    return MENU
+
+
+# ----- CANCEL -----
 async def cancel(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text("🚪 Exiting admin mode.")
     return ConversationHandler.END
@@ -130,6 +161,14 @@ def main():
                 CallbackQueryHandler(menu_handler, pattern="back_to_menu"),
             ],
             USERS_INFO: [CallbackQueryHandler(menu_handler, pattern="back_to_menu")],
+            SEND_USER_ID: [
+                MessageHandler(filters.TEXT & ~filters.COMMAND, get_user_id),
+                CallbackQueryHandler(menu_handler, pattern="back_to_menu"),
+            ],
+            SEND_USER_MESSAGE: [
+                MessageHandler(filters.TEXT & ~filters.COMMAND, get_user_message),
+                CallbackQueryHandler(menu_handler, pattern="back_to_menu"),
+            ],
         },
         fallbacks=[CommandHandler("cancel", cancel)],
     )
