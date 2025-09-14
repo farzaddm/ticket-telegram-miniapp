@@ -1,0 +1,145 @@
+from sqlalchemy import (
+    Column, String, Integer, DateTime, Enum, ForeignKey,
+    func, UniqueConstraint, create_engine, select
+)
+from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.orm import relationship, declarative_base, sessionmaker
+import enum
+import uuid
+from dotenv import load_dotenv
+import os
+from datetime import datetime
+
+
+load_dotenv()
+DATABASE_URL = os.getenv("DATABASE_URL")
+
+Base = declarative_base()
+engine = create_engine(DATABASE_URL, echo=False, pool_pre_ping=True)
+SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+
+
+class currencyType(str, enum.Enum):
+    STARS = "stars"
+    TON = "ton"
+
+
+class ticketStatus(str, enum.Enum):
+    PENDING = "pending"
+    PAID = "paid"
+    FAILED = "failed"
+    REFUNDED = "refunded"
+
+class tournamentStatus(str, enum.Enum):
+    ACTIVE = "active"
+    FINISHED = "finished"
+
+
+class User(Base):
+    __tablename__ = "user"
+
+    telegramId = Column(String, primary_key=True)
+    firstName = Column(String, nullable=False)
+    lastName = Column(String, nullable=True)
+    username = Column(String, nullable=False, unique=True)
+    yellowTickets = Column(Integer, default=0)
+    totalTicketsBought = Column(Integer, default=0)
+    refralCode = Column(String, unique=True, nullable=False)
+    referralsCount = Column(Integer, default=0)
+
+    tickets = relationship("Ticket", back_populates="user")
+    
+    def __repr__(self):
+        return f"<User(telegramId={self.telegramId}, yellowTickets={self.yellowTickets}, referralsCount={self.referralsCount})>"
+
+
+class Tournament(Base):
+    __tablename__ = "tournament"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    startDate = Column(DateTime, nullable=False)
+    status = Column(Enum(tournamentStatus, 
+                        name="tournament_status_enum",
+                        values_callable=lambda x: [e.value for e in x],
+                        native_enum=True,), 
+                    default=tournamentStatus.ACTIVE.value, 
+                    nullable=False)
+    totalTickets = Column(Integer, default=2500)
+    ticketsSold = Column(Integer, default=0)
+
+    purchases = relationship("Ticket", back_populates="tournament")
+    
+    def __repr__(self):
+        return f"<Tournament(id={self.id}, totalTickets={self.totalTickets}, ticketsSold={self.ticketsSold})>"
+
+
+class Ticket(Base):
+    __tablename__ = "ticket"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id = Column(String, ForeignKey("user.telegramId"), nullable=False)
+    tournament_id = Column(UUID(as_uuid=True), ForeignKey("tournament.id"), nullable=False)
+    currency = Column(Enum(currencyType), nullable=False)
+    status = Column(Enum(ticketStatus), default=ticketStatus.PENDING.value, nullable=False)
+    createdAt = Column(DateTime(timezone=True), server_default=func.now())
+
+    user = relationship("User", back_populates="tickets")
+    tournament = relationship("Tournament", back_populates="purchases")
+    
+    def __repr__(self):
+        return f"<Ticket(id={self.id}, currency={self.currency}, status={self.status})>"
+
+
+def get_user_info(page: int = 1, page_size: int = 10, descending: bool = True):
+    db = SessionLocal()
+    try:
+        order = User.yellowTickets.desc() if descending else User.yellowTickets.asc()
+        stmt = (
+            select(User)
+            .order_by(order)
+            .offset((page - 1) * page_size)
+            .limit(page_size)
+        )
+
+        result = db.scalars(stmt).all()
+
+        for user in result:
+            print(
+                f"TelegramId: {user.telegramId}, "
+                f"Username: {user.username}, "
+                f"YellowTickets: {user.yellowTickets}"
+            )
+
+        return result
+    finally:
+        db.close()
+
+
+def create_tournament_in_db(tickets: int) -> tuple[bool, str]:
+    db = SessionLocal()
+    try:
+        stmt = select(Tournament).where(Tournament.status == tournamentStatus.ACTIVE.value)
+        active_tournament = db.scalars(stmt).first()
+        
+        print(1)
+
+        if active_tournament:
+            return "⚠️ You cannot have two active tournaments.\nA tournament is already active."
+
+        new_tournament = Tournament(
+            startDate=datetime.utcnow(),
+            status=tournamentStatus.ACTIVE.value,
+            totalTickets=tickets,
+            ticketsSold=0
+        )
+        db.add(new_tournament)
+        db.commit()
+        return f"🏆 Tournament started with {tickets} tickets!"
+    except Exception as e:
+        db.rollback()
+        print("error: ",e)
+        return f"❌ Error creating tournament: {e}"
+    finally:
+        db.close()
+
+

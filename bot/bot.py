@@ -11,6 +11,8 @@ from telegram.ext import (
 import os
 from dotenv import load_dotenv
 load_dotenv()
+from db import get_user_info, create_tournament_in_db
+
 
 import logging
 logging.basicConfig(
@@ -78,11 +80,16 @@ async def menu_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return START_TOURNAMENT
 
     elif query.data == "users_info":
+        result = get_user_info(page=1, page_size=10)
+        user_info = "\n".join(
+            [f"• TelegramId: `{user.telegramId}` (Tickets: {user.yellowTickets})" for user in result]
+        ) or "No users found."
+
         await query.edit_message_text(
-            "👥 Users Info:\n- User1\n- User2\n- User3",
+            f"👥 Users Info: \n{user_info}",
             reply_markup=InlineKeyboardMarkup([
                 [InlineKeyboardButton("⬅️ Back to Menu", callback_data="back_to_menu")],
-            ])
+            ]),
         )
         return USERS_INFO
 
@@ -105,12 +112,12 @@ async def menu_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 
 async def start_tournament(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    ticket = update.message.text.strip()
-    if ticket.lower() == "0":
-        ticket = "1000"
-    await update.message.reply_text(
-        f"🏆 Tournament started with ticket #{ticket}",
-    )
+    ticket_number = update.message.text.strip()
+    if ticket_number.lower() == "0":
+        ticket_number = "2500"
+    
+    message = create_tournament_in_db(int(ticket_number))
+    await update.message.reply_text(message)
     await update.message.reply_text("📋 Admin Menu:", reply_markup=admin_menu_keyboard())
     return MENU
 
@@ -139,7 +146,6 @@ async def get_user_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
     return MENU
 
 
-# ----- CANCEL -----
 async def cancel(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text("🚪 Exiting admin mode.")
     return ConversationHandler.END

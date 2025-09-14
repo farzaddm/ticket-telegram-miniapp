@@ -6,7 +6,7 @@ export class User {
   @PrimaryColumn()
   telegramId!: string;
 
-  @Column()
+  @Column({ nullable: true })
   firstName!: string;
 
   @Column({ nullable: true })
@@ -19,7 +19,7 @@ export class User {
   @Column({ default: 0 })
   yellowTickets!: number;
 
-  @Column()
+  @Column({ default: 0 })
   totalTicketsBought!: number;
 
   @Column({ unique: true })
