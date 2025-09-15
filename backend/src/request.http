@@ -10,7 +10,7 @@ Content-Type: application/json
 }
 
 ### leaderboard - "wales" | "referrals" | "live"
-GET http://localhost:3001/api/app/leaderboard?type=wales&limit=3
+GET http://localhost:3001/api/app/leaderboard/12?type=wales&limit=3
 
 ### but ticket star (get payment link)
 GET http://localhost:3001/api/user/12/buy?currency=stars&count=4

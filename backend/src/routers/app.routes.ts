@@ -100,6 +100,6 @@ router.post("/launch", AppController.launchApp);
  *       500:
  *         description: Internal server error
  */
-router.get("/leaderboard", AppController.getLeaderboard);
+router.get("/leaderboard/:telegramId", AppController.getLeaderboard);
 
 export default router;
