@@ -137,7 +137,7 @@ def create_tournament_in_db(tickets: int, ton: int, star: int) -> tuple[bool, st
         )
         db.add(new_tournament)
         db.commit()
-        return f"🏆 Tournament started with {tickets} tickets, TON={ton}, Star={star}!!"
+        return f"🏆 Tournament started with {tickets} tickets, TON={ton}, Star={star}."
     except Exception as e:
         db.rollback()
         print("error: ",e)

@@ -37,7 +37,7 @@ def admin_menu_keyboard():
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     keyboard = [
         [
-            InlineKeyboardButton("Open app", web_app=WebAppInfo(url="https://a9a190ca5d42.ngrok-free.app")),  
+            InlineKeyboardButton("Open app", web_app=WebAppInfo(url="https://8923ba7fe389.ngrok-free.app")),  
             InlineKeyboardButton("Subscribe channel", url="https://t.me/TournamentGift"),
         ]
     ]

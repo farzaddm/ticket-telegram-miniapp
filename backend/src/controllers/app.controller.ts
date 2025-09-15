@@ -4,6 +4,7 @@ import { AppDataSource } from "../data-source";
 import { verifyTelegramAuth } from "../utils/verifyTelegram";
 import logger from "../utils/logger";
 import { Tournament, tournamentStatus } from "../entities/tournament.entity";
+import * as querystring from "querystring"
 
 const botToken = process.env.BOT_TOKEN;
 
@@ -18,12 +19,16 @@ type LeaderboardUser = {
 
 export class AppController {
   static async launchApp(req: Request, res: Response) {
+    console.log(req.body);
     const { telegramId, firstName, lastName, username } = req.body;
+    const { initData } = req.body
+    const data = querystring.parse(initData);
+
     logger.info(
       `[LAUNCH_APP] Request received from user: ${username} (ID: ${telegramId})`
     );
 
-    if (!verifyTelegramAuth(req.body, botToken as string)) {
+    if (!verifyTelegramAuth(data as Record<string, string>, botToken as string)) {
       logger.warn(
         `[LAUNCH_APP] Invalid Telegram data for user: ${username} (ID: ${telegramId})`
       );
