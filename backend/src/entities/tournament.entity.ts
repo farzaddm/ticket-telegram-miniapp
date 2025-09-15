@@ -23,6 +23,12 @@ export class Tournament {
   @Column({ default: 0 })
   ticketsSold!: number;
 
+  @Column({ default: 1 })
+  ton!: number;
+
+  @Column({ default: 222 })
+  star!: number;
+
   @OneToMany(() => Purchase, (ticket) => ticket.tournament)
   purchases!: Purchase[];
 }

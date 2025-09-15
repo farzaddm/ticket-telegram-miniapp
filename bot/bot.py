@@ -24,7 +24,7 @@ WELLCOME_PIC = "pictures/gift.jpg"
 TOKEN = os.getenv("BOT_TOKEN")
 ADMIN_PASSWORD = "1234"
 
-ADMIN_AUTH, MENU, START_TOURNAMENT, USERS_INFO, SEND_USER_ID, SEND_USER_MESSAGE = range(6)
+ADMIN_AUTH, MENU, START_TOURNAMENT, TOURNAMENT_TON, TOURNAMENT_STAR, USERS_INFO, SEND_USER_ID, SEND_USER_MESSAGE = range(8)
 
 def admin_menu_keyboard():
     return InlineKeyboardMarkup([
@@ -113,10 +113,28 @@ async def menu_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 async def start_tournament(update: Update, context: ContextTypes.DEFAULT_TYPE):
     ticket_number = update.message.text.strip()
-    if ticket_number.lower() == "0":
+    if ticket_number == "0":
         ticket_number = "2500"
-    
-    message = create_tournament_in_db(int(ticket_number))
+
+    context.user_data["tickets"] = int(ticket_number)
+    await update.message.reply_text("💰 Enter TON value:")
+    return TOURNAMENT_TON
+
+async def get_tournament_ton(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    ton_value = update.message.text.strip()
+    context.user_data["ton"] = int(ton_value)
+
+    await update.message.reply_text("⭐ Enter Star value:")
+    return TOURNAMENT_STAR
+
+async def get_tournament_star(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    star_value = update.message.text.strip()
+    tickets = context.user_data.get("tickets")
+    ton = context.user_data.get("ton")
+    star = int(star_value)
+
+    message = create_tournament_in_db(tickets, ton, star)
+
     await update.message.reply_text(message)
     await update.message.reply_text("📋 Admin Menu:", reply_markup=admin_menu_keyboard())
     return MENU
@@ -162,19 +180,12 @@ def main():
         states={
             ADMIN_AUTH: [MessageHandler(filters.TEXT & ~filters.COMMAND, check_password)],
             MENU: [CallbackQueryHandler(menu_handler)],
-            START_TOURNAMENT: [
-                MessageHandler(filters.TEXT & ~filters.COMMAND, start_tournament),
-                CallbackQueryHandler(menu_handler, pattern="back_to_menu"),
-            ],
-            USERS_INFO: [CallbackQueryHandler(menu_handler, pattern="back_to_menu")],
-            SEND_USER_ID: [
-                MessageHandler(filters.TEXT & ~filters.COMMAND, get_user_id),
-                CallbackQueryHandler(menu_handler, pattern="back_to_menu"),
-            ],
-            SEND_USER_MESSAGE: [
-                MessageHandler(filters.TEXT & ~filters.COMMAND, get_user_message),
-                CallbackQueryHandler(menu_handler, pattern="back_to_menu"),
-            ],
+            START_TOURNAMENT: [MessageHandler(filters.TEXT & ~filters.COMMAND, start_tournament)],
+            TOURNAMENT_TON: [MessageHandler(filters.TEXT & ~filters.COMMAND, get_tournament_ton)],
+            TOURNAMENT_STAR: [MessageHandler(filters.TEXT & ~filters.COMMAND, get_tournament_star)],
+            USERS_INFO: [CallbackQueryHandler(menu_handler)],
+            SEND_USER_ID: [MessageHandler(filters.TEXT & ~filters.COMMAND, get_user_id)],
+            SEND_USER_MESSAGE: [MessageHandler(filters.TEXT & ~filters.COMMAND, get_user_message)],
         },
         fallbacks=[CommandHandler("cancel", cancel)],
     )

@@ -1,6 +1,6 @@
 from sqlalchemy import (
     Column, String, Integer, DateTime, Enum, ForeignKey,
-    func, UniqueConstraint, create_engine, select
+    func, create_engine, select
 )
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import relationship, declarative_base, sessionmaker
@@ -47,7 +47,7 @@ class User(Base):
     refralCode = Column(String, unique=True, nullable=False)
     referralsCount = Column(Integer, default=0)
 
-    tickets = relationship("Ticket", back_populates="user")
+    tickets = relationship("Purchase", back_populates="user")
     
     def __repr__(self):
         return f"<User(telegramId={self.telegramId}, yellowTickets={self.yellowTickets}, referralsCount={self.referralsCount})>"
@@ -66,15 +66,17 @@ class Tournament(Base):
                     nullable=False)
     totalTickets = Column(Integer, default=2500)
     ticketsSold = Column(Integer, default=0)
+    ton = Column(Integer, default=1)
+    star = Column(Integer, default=222)
 
-    purchases = relationship("Ticket", back_populates="tournament")
+    purchases = relationship("Purchase", back_populates="tournament")
     
     def __repr__(self):
         return f"<Tournament(id={self.id}, totalTickets={self.totalTickets}, ticketsSold={self.ticketsSold})>"
 
 
-class Ticket(Base):
-    __tablename__ = "ticket"
+class Purchase(Base):
+    __tablename__ = "purchase"
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     user_id = Column(String, ForeignKey("user.telegramId"), nullable=False)
@@ -82,12 +84,13 @@ class Ticket(Base):
     currency = Column(Enum(currencyType), nullable=False)
     status = Column(Enum(ticketStatus), default=ticketStatus.PENDING.value, nullable=False)
     createdAt = Column(DateTime(timezone=True), server_default=func.now())
+    ticketCount = Column(Integer, default=1)
 
     user = relationship("User", back_populates="tickets")
     tournament = relationship("Tournament", back_populates="purchases")
     
     def __repr__(self):
-        return f"<Ticket(id={self.id}, currency={self.currency}, status={self.status})>"
+        return f"<Purchase(id={self.id}, currency={self.currency}, status={self.status}, ticketCount={self.ticketCount})>"
 
 
 def get_user_info(page: int = 1, page_size: int = 10, descending: bool = True):
@@ -115,14 +118,12 @@ def get_user_info(page: int = 1, page_size: int = 10, descending: bool = True):
         db.close()
 
 
-def create_tournament_in_db(tickets: int) -> tuple[bool, str]:
+def create_tournament_in_db(tickets: int, ton: int, star: int) -> tuple[bool, str]:
     db = SessionLocal()
     try:
         stmt = select(Tournament).where(Tournament.status == tournamentStatus.ACTIVE.value)
         active_tournament = db.scalars(stmt).first()
         
-        print(1)
-
         if active_tournament:
             return "⚠️ You cannot have two active tournaments.\nA tournament is already active."
 
@@ -130,11 +131,13 @@ def create_tournament_in_db(tickets: int) -> tuple[bool, str]:
             startDate=datetime.utcnow(),
             status=tournamentStatus.ACTIVE.value,
             totalTickets=tickets,
-            ticketsSold=0
+            ticketsSold=0,
+            ton=ton,
+            star=star
         )
         db.add(new_tournament)
         db.commit()
-        return f"🏆 Tournament started with {tickets} tickets!"
+        return f"🏆 Tournament started with {tickets} tickets, TON={ton}, Star={star}!!"
     except Exception as e:
         db.rollback()
         print("error: ",e)
