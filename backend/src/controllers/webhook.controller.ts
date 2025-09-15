@@ -3,6 +3,7 @@ import { AppDataSource } from "../data-source";
 import { Purchase, PurchaseStatus } from "../entities/purchase.entity";
 import { User } from "../entities/user.entity";
 import logger from "../utils/logger";
+import { Tournament, tournamentStatus } from "../entities/tournament.entity";
 
 const WEBHOOK_SECRET = process.env.TELEGRAM_WEBHOOK_SECRET;
 
@@ -28,6 +29,7 @@ export class WebhookController {
       try {
         const purchaseRepo = queryRunner.manager.getRepository(Purchase);
         const userRepo = queryRunner.manager.getRepository(User);
+        const tourRepo = AppDataSource.getRepository(Tournament);
 
         // 2. Find and update the ticket in an atomic operation.
         // Use a lock to prevent race conditions on the ticket status.
@@ -43,9 +45,15 @@ export class WebhookController {
           await purchaseRepo.save(purchase);
 
           const user = await userRepo.findOne({ where: { telegramId: purchase.user.telegramId } });
+          const currentTournament = await tourRepo.findOne({
+            where: { status: tournamentStatus.ACTIVE },
+          });
+          
           if (user) {
             user.yellowTickets += purchase.ticketCount;
             user.totalTicketsBought += purchase.ticketCount;
+            currentTournament!.ticketsSold += purchase.ticketCount;
+            await tourRepo.save(currentTournament!);
             await userRepo.save(user);
           }
 

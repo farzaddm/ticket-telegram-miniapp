@@ -7,6 +7,8 @@ import logger from "./utils/logger";
 import helmet from "helmet";
 import dotenv from "dotenv";
 import { setupSwagger } from "./utils/swagger";
+import { checkForTournament } from "./utils/tournamentChecker";
+import cron from "node-cron";
 dotenv.config();
 
 const app = express();
@@ -23,6 +25,13 @@ AppDataSource.initialize()
     logger.info("Database connected...");
     app.listen(PORT, () => {
       logger.info(`🚀 Server running at http://localhost:${PORT}`);
+    });
+
+
+    // Schedule to run every day at 2:10 AM
+    cron.schedule("55 11 * * *", async () => {
+      logger.info("✅ Cron job triggered")
+      await checkForTournament();
     });
   })
   .catch((err) => {

@@ -51,6 +51,12 @@ export class UserController {
           .json({ message: "There is no active tournament" });
       }
 
+      if (currentTournament.ticketsSold + ticketCount > currentTournament.totalTickets) {
+        await queryRunner.rollbackTransaction();
+        logger.warn(`[BUY_TICKET] Not enough tickets available. Requested: ${ticketCount}, Available: ${currentTournament.totalTickets - currentTournament.ticketsSold}`);
+        return res.status(400).json({ message: "Not enough tickets available" });
+      }
+
       const purchase = purchaseRepo.create({
         user,
         tournament: currentTournament,
@@ -90,6 +96,7 @@ export class UserController {
     try {
       const purchaseRepo = AppDataSource.getRepository(Purchase);
       const userRepo = AppDataSource.getRepository(User);
+      const tourRepo = AppDataSource.getRepository(Tournament);
 
       const purchase = await purchaseRepo.findOne({ where: { id: purchaseId }, relations: ["user"] });
       if (!purchase) {
@@ -111,9 +118,15 @@ export class UserController {
           await purchaseRepo.save(purchase);
 
           const user = await userRepo.findOne({ where: { telegramId: purchase.user.telegramId } });
+          const currentTournament = await tourRepo.findOne({
+            where: { status: tournamentStatus.ACTIVE },
+          });
+
           if (user) {
             user.yellowTickets += purchase.ticketCount;
             user.totalTicketsBought += purchase.ticketCount;
+            currentTournament!.ticketsSold += purchase.ticketCount;
+            await tourRepo.save(currentTournament!);
             await userRepo.save(user);
           }
 
