@@ -13,7 +13,10 @@ Content-Type: application/json
 GET http://localhost:3001/api/app/leaderboard?type=wales&limit=3
 
 ### but ticket star (get payment link)
-GET http://localhost:3001/api/user/12/buy?currency=stars
+GET http://localhost:3001/api/user/12/buy?currency=stars&count=4
 
 ### but ticket ton (get payment link)
-GET http://localhost:3001/api/user/12/buy?currency=ton
+GET http://localhost:3001/api/user/12/buy?currency=ton&count=6
+
+### verify ton payment
+GET http://localhost:3001/api/user/verify/517d8b59-2c08-4ad2-bc8e-7910ab9575f1

@@ -1,6 +1,6 @@
 import { Request, Response } from "express";
 import { AppDataSource } from "../data-source";
-import { Ticket, TicketStatus } from "../entities/ticket.entity";
+import { Purchase, PurchaseStatus } from "../entities/purchase.entity";
 import { User } from "../entities/user.entity";
 import logger from "../utils/logger";
 
@@ -18,46 +18,46 @@ export class WebhookController {
 
     if (update.message?.successful_payment) {
       const { invoice_payload } = update.message.successful_payment;
-      const ticketId = parseInt(invoice_payload);
-      logger.info(`[STARS_WEBHOOK] Received payment for ticket ID: ${ticketId}`);
+      const purchaseId = invoice_payload;
+      logger.info(`[STARS_WEBHOOK] Received payment for purchase ID: ${purchaseId}`);
 
       const queryRunner = AppDataSource.createQueryRunner();
       await queryRunner.connect();
       await queryRunner.startTransaction();
 
       try {
-        const ticketRepo = queryRunner.manager.getRepository(Ticket);
+        const purchaseRepo = queryRunner.manager.getRepository(Purchase);
         const userRepo = queryRunner.manager.getRepository(User);
 
         // 2. Find and update the ticket in an atomic operation.
         // Use a lock to prevent race conditions on the ticket status.
-        const ticket = await ticketRepo
-          .createQueryBuilder("ticket")
-          .where("ticket.id = :id", { id: ticketId })
+        const purchase = await purchaseRepo
+          .createQueryBuilder("purchase")
+          .where("purchase.id = :id", { id: purchaseId })
           .setLock("pessimistic_write")
           .getOne();
 
         // 3. Idempotency Check: Only process if the ticket is still pending.
-        if (ticket && ticket.status === TicketStatus.PENDING) {
-          ticket.status = TicketStatus.PAID;
-          await ticketRepo.save(ticket);
+        if (purchase && purchase.status === PurchaseStatus.PENDING) {
+          purchase.status = PurchaseStatus.PAID;
+          await purchaseRepo.save(purchase);
 
-          const user = await userRepo.findOne({ where: { telegramId: ticket.user.telegramId } });
+          const user = await userRepo.findOne({ where: { telegramId: purchase.user.telegramId } });
           if (user) {
-            user.yellowTickets += 1;
-            user.totalTicketsBought += 1;
+            user.yellowTickets += purchase.ticketCount;
+            user.totalTicketsBought += purchase.ticketCount;
             await userRepo.save(user);
           }
 
-          logger.info(`[STARS_WEBHOOK] Ticket ${ticketId} marked as PAID and user ${user?.username} updated.`);
+          logger.info(`[STARS_WEBHOOK] Purchase ${purchaseId} marked as PAID and user ${user?.username} updated.`);
           await queryRunner.commitTransaction();
         } else {
-          logger.warning(`[STARS_WEBHOOK] Webhook ignored: Ticket ${ticketId} not found or already processed.`);
+          logger.warning(`[STARS_WEBHOOK] Webhook ignored: Purchase ${purchaseId} not found or already processed.`);
           await queryRunner.rollbackTransaction();
         }
       } catch (error) {
         await queryRunner.rollbackTransaction();
-        logger.error(`[STARS_WEBHOOK] Error processing payment for ticket ID ${ticketId}: ${error}`);
+        logger.error(`[STARS_WEBHOOK] Error processing payment for purchase ID ${purchaseId}: ${error}`);
       } finally {
         await queryRunner.release();
       }

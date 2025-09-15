@@ -1,5 +1,5 @@
 import { Entity, PrimaryGeneratedColumn, Column, OneToMany } from "typeorm";
-import { Ticket } from "./ticket.entity";
+import { Purchase } from "./purchase.entity";
 
 export enum tournamentStatus {
   ACTIVE = "active",
@@ -9,7 +9,7 @@ export enum tournamentStatus {
 @Entity()
 export class Tournament {
   @PrimaryGeneratedColumn("uuid")
-  id!: number;
+  id!: string;
 
   @Column({ type: "timestamp" })
   startDate!: Date;
@@ -23,6 +23,6 @@ export class Tournament {
   @Column({ default: 0 })
   ticketsSold!: number;
 
-  @OneToMany(() => Ticket, (ticket) => ticket.tournament)
-  purchases!: Ticket[];
+  @OneToMany(() => Purchase, (ticket) => ticket.tournament)
+  purchases!: Purchase[];
 }

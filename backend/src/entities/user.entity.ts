@@ -1,5 +1,5 @@
 import { Entity, Column, OneToMany, PrimaryColumn } from "typeorm";
-import { Ticket } from "./ticket.entity";
+import { Purchase } from "./purchase.entity";
 
 @Entity()
 export class User {
@@ -28,6 +28,6 @@ export class User {
   @Column({ default: 0 })
   referralsCount!: number;
 
-  @OneToMany(() => Ticket, (ticket) => ticket.user)
-  tickets!: Ticket[];
+  @OneToMany(() => Purchase, (purchase) => purchase.user)
+  purchases!: Purchase[];
 }

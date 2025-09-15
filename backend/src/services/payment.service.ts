@@ -1,11 +1,12 @@
-import { CurrencyType } from "../entities/ticket.entity";
+import { AppDataSource } from "../data-source";
+import { CurrencyType, Purchase } from "../entities/purchase.entity";
 import logger from "../utils/logger";
 
 const BOT_TOKEN = process.env.BOT_TOKEN!;
 const TON_WALLET = process.env.TON_WALLET!; // your TON wallet address
 
 export class PaymentService {
-  private async createStarsInvoice(orderId: string) {
+  private async createStarsInvoice(orderId: string, count: number) {
     const url = `https://api.telegram.org/bot${BOT_TOKEN}/createInvoiceLink`;
 
     const body = {
@@ -14,7 +15,7 @@ export class PaymentService {
       payload: orderId,
       provider_token: "",
       currency: "XTR",
-      prices: [{ label: "Ticket", amount: 1 }],
+      prices: [{ label: "Ticket", amount: count }], // 1 star = 1 ticket
     };
 
     const res = await fetch(url, {
@@ -28,24 +29,26 @@ export class PaymentService {
     return data.result as string; // invoice link
   }
 
-  private async createTonLink(orderId: string) {
-    const amountTon = 1;
+  private async createTonLink(orderId: string, count: number) {
+    const amountTon = count; // 1 TON = 1 ticket
     const nanoTon = Math.floor(amountTon * 1e9);
     return `ton://transfer/${TON_WALLET}?amount=${nanoTon}&text=${orderId}`;
   }
 
-  async createPaymentLink(orderId: string, currency: CurrencyType) {
+  async createPaymentLink(orderId: string, currency: CurrencyType, count: number) {
     logger.info(`[PAYMENT_SERVICE] Creating payment link for order ID: ${orderId} with currency: ${currency}`);
     if (currency === CurrencyType.STARS) {
-      return this.createStarsInvoice(orderId);
+      return this.createStarsInvoice(orderId, count);
     }
     if (currency === CurrencyType.TON) {
-      return this.createTonLink(orderId);
+      return this.createTonLink(orderId, count);
     }
     throw new Error("Unsupported currency");
   }
 
-  public async verifyTonPayment(ticketId: string): Promise<boolean> {
+  public async verifyTonPayment(purchaseId: string): Promise<boolean> {
+    console.log(`wallet: ${TON_WALLET}, purchaseId: ${purchaseId}`);
+    
     const url = `https://tonapi.io/v2/blockchain/accounts/${TON_WALLET}/transactions`;
     const TON_API_KEY = process.env.TON_API_KEY;
     try {
@@ -56,7 +59,7 @@ export class PaymentService {
         },
       });
 
-      console.log(response);
+      console.log(`Response status: ${response.status}`); // Log the response status
 
       if (!response.ok) {
         const errorData = await response.json();
@@ -66,7 +69,10 @@ export class PaymentService {
         );
       }
       const data = await response.json();
-      console.log(data);
+      console.log(`Data: ${JSON.stringify(data, null, 2)}`); // Log the full response data
+
+      const purchaseRepo = AppDataSource.getRepository(Purchase);
+      const purchase = await purchaseRepo.findOne({where: {id: purchaseId}})
 
       const transaction = data.transactions.find((tx: any) => {
         // Find the transaction that has the ticketId in its comment
@@ -74,11 +80,11 @@ export class PaymentService {
 
         // We also check the value to ensure the correct amount was sent
         const value = tx.in_msg?.value;
-        const requiredAmountNanoTon = 1000000000; // 1 TON in nanoTONs
+        const requiredAmountNanoTon = purchase!.ticketCount * 1e9; // 1 TON in nanoTONs
 
-        return comment === ticketId && value >= requiredAmountNanoTon;
+        return comment === purchaseId && value >= requiredAmountNanoTon;
       });
-      logger.info(`[PAYMENT_SERVICE] TON payment verification for ticket ID ${ticketId}: ${!!transaction}`);
+      logger.info(`[PAYMENT_SERVICE] TON payment verification for ticket ID ${purchaseId}: ${!!transaction}`);
       return !!transaction;
     } catch (error: any) {
       logger.error(`[PAYMENT_SERVICE] Failed to verify TON payment: ${error.message}`);

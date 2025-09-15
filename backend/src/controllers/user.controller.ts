@@ -1,7 +1,7 @@
 import { Request, Response } from "express";
 import { AppDataSource } from "../data-source";
 import { User } from "../entities/user.entity";
-import { Ticket, CurrencyType, TicketStatus } from "../entities/ticket.entity";
+import { Purchase, CurrencyType, PurchaseStatus } from "../entities/purchase.entity";
 import { PaymentService } from "../services/payment.service";
 import { Tournament, tournamentStatus } from "../entities/tournament.entity";
 import logger from "../utils/logger";
@@ -12,7 +12,9 @@ export class UserController {
   static async buyTicket(req: Request, res: Response) {
     const telegramId = req.params.id;
     const currency = req.query.currency as CurrencyType;
-    logger.info(`[BUY_TICKET] User ${telegramId} is attempting to buy a ticket with currency: ${currency}`);
+    const ticketCount = parseInt((req.query.count || "1") as string)
+
+    logger.info(`[BUY_TICKET] User ${telegramId} is attempting to buy ticket with currency: ${currency}`);
 
     if (!telegramId || !currency) {
       logger.warn(`[BUY_TICKET] Missing parameters: telegramId or currency`);
@@ -30,7 +32,7 @@ export class UserController {
 
     try {
       const userRepo = queryRunner.manager.getRepository(User);
-      const ticketRepo = queryRunner.manager.getRepository(Ticket);
+      const purchaseRepo = queryRunner.manager.getRepository(Purchase);
       const tourRepo = queryRunner.manager.getRepository(Tournament);
 
       const user = await userRepo.findOne({ where: { telegramId } });
@@ -49,21 +51,23 @@ export class UserController {
           .json({ message: "There is no active tournament" });
       }
 
-      const ticket = ticketRepo.create({
+      const purchase = purchaseRepo.create({
         user,
         tournament: currentTournament,
         currency,
+        ticketCount
       });
-      await ticketRepo.save(ticket);
+      await purchaseRepo.save(purchase);
 
       const paymentLink = await paymentService.createPaymentLink(
-        ticket.id.toString(),
-        currency
+        purchase.id.toString(),
+        currency,
+        ticketCount
       );
 
       await queryRunner.commitTransaction();
-      logger.info(`[BUY_TICKET] Payment link created for ticket ${ticket.id}: ${paymentLink}`);
-      return res.json({ orderId: ticket.id, paymentLink });
+      logger.info(`[BUY_TICKET] Payment link created for purchase ${purchase.id}: ${paymentLink}`);
+      return res.json({ orderId: purchase.id, paymentLink });
     } catch (error: any) {
       await queryRunner.rollbackTransaction();
       logger.error(`[BUY_TICKET] Error processing ticket purchase for user ${telegramId}: ${error.message}`);
@@ -76,44 +80,44 @@ export class UserController {
   }
 
   static async verifyTonPayment(req: Request, res: Response) {
-    const { ticketId } = req.params;
-    logger.info(`[VERIFY_TON_PAYMENT] Verifying payment status for ticket ID: ${ticketId}`);
+    const purchaseId = req.params.id;
+    logger.info(`[VERIFY_TON_PAYMENT] Verifying payment status for purchase ID: ${purchaseId}`);
 
-    if (!ticketId) {
-      return res.status(400).json({ error: 'Ticket ID is required.' });
+    if (!purchaseId) {
+      return res.status(400).json({ error: 'Purchase ID is required.' });
     }
 
     try {
-      const ticketRepo = AppDataSource.getRepository(Ticket);
+      const purchaseRepo = AppDataSource.getRepository(Purchase);
       const userRepo = AppDataSource.getRepository(User);
 
-      const ticket = await ticketRepo.findOne({ where: { id: parseInt(ticketId) }, relations: ["user"] });
-      if (!ticket) {
-        logger.warn(`[VERIFY_TON_PAYMENT] Ticket ID ${ticketId} not found.`);
-        return res.status(404).json({ message: 'Ticket not found.' });
+      const purchase = await purchaseRepo.findOne({ where: { id: purchaseId }, relations: ["user"] });
+      if (!purchase) {
+        logger.warn(`[VERIFY_TON_PAYMENT] Purchase ID ${purchaseId} not found.`);
+        return res.status(404).json({ message: 'Purchase not found.' });
       }
 
-      if (ticket.status === TicketStatus.PAID) {
-        logger.info(`[VERIFY_TON_PAYMENT] Ticket ID ${ticketId} is already marked as PAID.`);
+      if (purchase.status === PurchaseStatus.PAID) {
+        logger.info(`[VERIFY_TON_PAYMENT] Purchase ID ${purchaseId} is already marked as PAID.`);
         return res.json({ status: 'paid' });
       }
 
-      if (ticket.currency === CurrencyType.TON && ticket.status === TicketStatus.PENDING) {
-        const isPaid = await paymentService.verifyTonPayment(ticketId);
-        logger.info(`[VERIFY_TON_PAYMENT] Blockchain verification for ticket ID ${ticketId}: ${isPaid ? 'PAID' : 'PENDING'}`);
+      if (purchase.currency === CurrencyType.TON && purchase.status === PurchaseStatus.PENDING) {
+        const isPaid = await paymentService.verifyTonPayment(purchaseId);
+        logger.info(`[VERIFY_TON_PAYMENT] Blockchain verification for purchase ID ${purchaseId}: ${isPaid ? 'PAID' : 'PENDING'}`);
 
         if (isPaid) {
-          ticket.status = TicketStatus.PAID;
-          await ticketRepo.save(ticket);
+          purchase.status = PurchaseStatus.PAID;
+          await purchaseRepo.save(purchase);
 
-          const user = await userRepo.findOne({ where: { telegramId: ticket.user.telegramId } });
+          const user = await userRepo.findOne({ where: { telegramId: purchase.user.telegramId } });
           if (user) {
-            user.yellowTickets += 1;
-            user.totalTicketsBought += 1;
+            user.yellowTickets += purchase.ticketCount;
+            user.totalTicketsBought += purchase.ticketCount;
             await userRepo.save(user);
           }
 
-          console.log(`TON payment verified and ticket ${ticketId} updated.`);
+          console.log(`TON payment verified and purchase ${purchaseId} updated.`);
           return res.json({ status: 'paid' });
         }
       }
