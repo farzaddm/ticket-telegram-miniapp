@@ -19,7 +19,6 @@ type LeaderboardUser = {
 
 export class AppController {
   static async launchApp(req: Request, res: Response) {
-    console.log(req.body);
     const { telegramId, firstName, lastName, username } = req.body;
     const { initData } = req.body
     const data = querystring.parse(initData);

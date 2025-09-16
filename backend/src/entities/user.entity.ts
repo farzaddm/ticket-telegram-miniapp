@@ -13,7 +13,7 @@ export class User {
   lastName!: string;
 
 
-  @Column({ nullable: false, unique: true })
+  @Column({ nullable: true })
   username!: string;
 
   @Column({ default: 0 })

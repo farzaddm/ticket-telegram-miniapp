@@ -11,7 +11,7 @@ from telegram.ext import (
 import os
 from dotenv import load_dotenv
 load_dotenv()
-from db import get_user_info, create_tournament_in_db
+from db import get_user_info, create_tournament_in_db, addBlackTicket
 
 
 import logging
@@ -35,9 +35,21 @@ def admin_menu_keyboard():
     ])
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    args = context.args
+    telegram_id = str(update.message.from_user.id)
+    username = update.message.from_user.username
+    first_name = update.message.from_user.first_name
+    last_name = update.message.from_user.last_name
+    print("username:", username,"name:", first_name, last_name)
+    if args:
+        try:
+            refral_code = args[0]
+            addBlackTicket(refral_code, telegram_id, username, first_name, last_name)
+        except ValueError:
+            pass
     keyboard = [
         [
-            InlineKeyboardButton("Open app", web_app=WebAppInfo(url="https://8923ba7fe389.ngrok-free.app")),  
+            InlineKeyboardButton("Open app", web_app=WebAppInfo(url="https://instructional-tar-farming-apparent.trycloudflare.com")),  
             InlineKeyboardButton("Subscribe channel", url="https://t.me/TournamentGift"),
         ]
     ]

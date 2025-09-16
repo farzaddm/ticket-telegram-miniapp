@@ -41,7 +41,7 @@ class User(Base):
     telegramId = Column(String, primary_key=True)
     firstName = Column(String, nullable=False)
     lastName = Column(String, nullable=True)
-    username = Column(String, nullable=False, unique=True)
+    username = Column(String)
     yellowTickets = Column(Integer, default=0)
     totalTicketsBought = Column(Integer, default=0)
     refralCode = Column(String, unique=True, nullable=False)
@@ -117,6 +117,37 @@ def get_user_info(page: int = 1, page_size: int = 10, descending: bool = True):
     finally:
         db.close()
 
+def addBlackTicket(refralCode: str, invited_tel_id: str, username: str, lastname: str, firstname: str) -> bool:
+    db = SessionLocal()
+    try:
+        invited_user = db.get(User, invited_tel_id)
+        if not invited_user:
+            # create new user if not exists
+            new_user = User(
+                telegramId=invited_tel_id,
+                firstName=firstname,
+                lastName=lastname,
+                username=username,
+                refralCode=str(uuid.uuid4())[:8]  # generate a random referral code
+            )
+            db.add(new_user)
+            db.commit()
+            
+            # add the refrals count
+            stmt = select(User).where(User.refralCode == refralCode)
+            user = db.scalars(stmt).first()
+            if user:
+                user.referralsCount += 1
+                db.commit()
+                return True
+            else:
+                return False
+    except Exception as e:
+        db.rollback()
+        print("error: ",e)
+        return False
+    finally:
+        db.close()
 
 def create_tournament_in_db(tickets: int, ton: int, star: int) -> tuple[bool, str]:
     db = SessionLocal()
