@@ -28,6 +28,9 @@ export class User {
   @Column({ default: 0 })
   referralsCount!: number;
 
+  @Column({ nullable: true })
+  walletAddress!: string;
+
   @OneToMany(() => Purchase, (purchase) => purchase.user)
   purchases!: Purchase[];
 }

@@ -1,0 +1,342 @@
+import { Request, Response } from "express";
+import logger from "../utils/logger";
+import { WebhookService } from "../services/webhook.service";
+
+const WEBHOOK_SECRET = process.env.TELEGRAM_WEBHOOK_SECRET;
+const BOT_TOKEN = process.env.BOT_TOKEN!;
+const ADMIN_ID = process.env.ADMIN_ID!;
+const FRONT_URL = process.env.FRONTEND_URL!;
+const WELCOME_PIC = `${FRONT_URL}/pictures/gift.jpg`;
+const ADMIN_PASSWORD = "1234";
+
+// In-memory admin sessions to track conversation steps
+interface AdminSession {
+  step?: string;
+  tickets?: number;
+  ton?: number;
+  target_user_id?: number;
+}
+const adminSessions: Record<string, AdminSession> = {};
+
+// Menu keyboard
+const adminMenuKeyboard = {
+  inline_keyboard: [
+    [{ text: "Start Tournament", callback_data: "start_tournament" }],
+    [{ text: "Users Info", callback_data: "users_info" }],
+    [{ text: "Send Message", callback_data: "send_message" }],
+    [{ text: "🚪 Cancel / Exit", callback_data: "cancel" }],
+  ],
+};
+
+export class WebhookController {
+  static async handleTelegramWebhook(req: Request, res: Response) {
+    // 1. Security Check
+    const secretToken = req.headers["x-telegram-bot-api-secret-token"];
+    if (secretToken !== WEBHOOK_SECRET) {
+      return res.status(403).send("Forbidden");
+    }
+
+    const update = req.body;
+
+    // --- 2. Handle /start command (Mini App entry) ---
+    if (update.message?.text?.startsWith("/start")) {
+      logger.info(
+        `[WEBHOOK] /start command received from ${update.message.from.username}`
+      );
+      const chatId = update.message.chat.id;
+      const telegram_id = update.message.from.id.toString();
+      const username = update.message.from.username;
+      const first_name = update.message.from.first_name;
+      const last_name = update.message.from.last_name;
+
+      // Handle referral code
+      const args = update.message.text.split(" ").slice(1);
+      if (args.length) {
+        try {
+          let invited_user = await WebhookService.findUserByTelegramId(
+            telegram_id
+          );
+          if (!invited_user) {
+            invited_user = await WebhookService.createAndSaveUser({
+              telegramId: telegram_id,
+              username,
+              firstName: first_name,
+              lastName: last_name,
+            });
+            const refUser = await WebhookService.findUserByRefCode(args[0]);
+
+            if (refUser) {
+              await WebhookService.incrementReferrals(refUser);
+              logger.info(
+                `[REFERRAL] User ${refUser.username} referred new user ${username} and earned 1 black ticket.`
+              );
+            }
+          }
+        } catch {
+          logger.error("[WEBHOOK] Error handling referral code on /start");
+        }
+      }
+
+      const keyboard = {
+        inline_keyboard: [
+          [
+            { text: "Open App", web_app: { url: FRONT_URL } },
+            { text: "Subscribe channel", url: "https://t.me/TournamentGift" },
+          ],
+        ],
+      };
+
+      await WebhookController.sendPhoto(
+        chatId,
+        "Welcome to my mini app! 👋",
+        WELCOME_PIC,
+        keyboard
+      );
+      logger.info(`[WEBHOOK] Sent welcome message to ${chatId}`);
+    }
+
+    // Handle /admin command
+    if (
+      update.message?.text === "/admin" &&
+      update.message.from.id.toString() === ADMIN_ID
+    ) {
+      adminSessions[ADMIN_ID] = { step: "await_password" };
+      await WebhookController.sendMessage(
+        ADMIN_ID,
+        "🔑 Please enter the admin password:"
+      );
+      return res.sendStatus(200);
+    }
+
+    // Handle messages from admin
+    if (update.message && update.message.from.id.toString() === ADMIN_ID) {
+      const session = adminSessions[ADMIN_ID];
+      if (!session) return res.sendStatus(200);
+
+      switch (session.step) {
+        case "await_password":
+          if (update.message.text === ADMIN_PASSWORD) {
+            session.step = "menu";
+            await WebhookController.sendMessage(ADMIN_ID, "✅ Access granted.");
+            await WebhookController.sendMessage(
+              ADMIN_ID,
+              "📋 Admin Menu:",
+              adminMenuKeyboard
+            );
+          } else {
+            delete adminSessions[ADMIN_ID];
+            await WebhookController.sendMessage(
+              ADMIN_ID,
+              "❌ Wrong password. Access denied."
+            );
+          }
+          break;
+
+        // Tournament Steps
+        case "start_tournament_step1":
+          session.tickets = parseInt(update.message.text) || 2500;
+          session.step = "start_tournament_step2";
+          await WebhookController.sendMessage(ADMIN_ID, "💰 Enter TON value:");
+          break;
+
+        case "start_tournament_step2":
+          session.ton = parseInt(update.message.text);
+          session.step = "start_tournament_step3";
+          await WebhookController.sendMessage(ADMIN_ID, "⭐ Enter Star value:");
+          break;
+
+        case "start_tournament_step3":
+          const star = parseInt(update.message.text);
+          const activeTournament = await WebhookService.findActiveTournament();
+          if (activeTournament) {
+            await WebhookController.sendMessage(
+              ADMIN_ID,
+              "❌ There is already an active tournament. End it before starting a new one."
+            );
+            session.step = "menu";
+            break;
+          }
+          await WebhookService.createAndSaveTournament({
+            tickets: session.tickets!,
+            ton: session.ton!,
+            star: star,
+          });
+          await WebhookController.sendMessage(
+            ADMIN_ID,
+            `🎉 Tournament created with Tickets:${session.tickets}, TON:${session.ton}, STAR:${star}\n📋 Admin Menu:`,
+            adminMenuKeyboard
+          );
+          session.step = "menu";
+          break;
+
+        // Send Message Steps
+        case "send_message_step1":
+          session.target_user_id = parseInt(update.message.text);
+          session.step = "send_message_step2";
+          await WebhookController.sendMessage(
+            ADMIN_ID,
+            "✅ Got the User ID.\nNow enter the message you want to send:"
+          );
+          break;
+
+        case "send_message_step2":
+          try {
+            await WebhookController.sendMessage(
+              session.target_user_id!,
+              update.message.text
+            );
+            await WebhookController.sendMessage(
+              ADMIN_ID,
+              "✅ Message sent successfully!");
+            await WebhookController.sendMessage(
+              ADMIN_ID,
+              "📋 Admin Menu:",
+              adminMenuKeyboard
+            );
+          } catch (e) {
+            await WebhookController.sendMessage(
+              ADMIN_ID,
+              `❌ Failed to send message: ${e}`
+            );
+          }
+          session.step = "menu";
+          break;
+      }
+    }
+
+    // Handle button presses (callback_query)
+    if (
+      update.callback_query &&
+      update.callback_query.from.id.toString() === ADMIN_ID
+    ) {
+      const session = adminSessions[ADMIN_ID] || { step: "menu" };
+      const callbackData = update.callback_query.data;
+
+      switch (callbackData) {
+        case "start_tournament":
+          session.step = "start_tournament_step1";
+          adminSessions[ADMIN_ID] = session;
+          await WebhookController.sendMessage(
+            ADMIN_ID,
+            "🎟️ Enter total number of tickets (e.g. 2500):"
+          );
+          break;
+
+        case "users_info":
+          const users = await WebhookService.getAllUsers();
+          let info = `👥 Total Users: ${users.length}\n\n`;
+          users.forEach((u, i) => {
+            info += `#${i + 1}👤 ID: ${u.telegramId}\n`;
+            info += `Username: ${u.username || "N/A"}\n`;
+            info += `Tickets: ${u.yellowTickets}\n`;
+            info += `Referrals: ${u.referralsCount}\n\n`;
+          });
+          await WebhookController.sendMessage(
+            ADMIN_ID,
+            info || "No users found."
+          );
+          break;
+
+        case "send_message":
+          session.step = "send_message_step1";
+          adminSessions[ADMIN_ID] = session;
+          await WebhookController.sendMessage(
+            ADMIN_ID,
+            "✉️ Enter the target User ID:"
+          );
+          break;
+
+        case "cancel":
+          delete adminSessions[ADMIN_ID];
+          await WebhookController.sendMessage(
+            ADMIN_ID,
+            "❌ Admin session cancelled."
+          );
+          break;
+      }
+
+      // Answer callback query to remove "loading" state in Telegram
+      await fetch(
+        `https://api.telegram.org/bot${BOT_TOKEN}/answerCallbackQuery`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ callback_query_id: update.callback_query.id }),
+        }
+      );
+    }
+
+    // --- 4. Handle payments (Stars) ---
+    if (update.message?.successful_payment) {
+      const { invoice_payload } = update.message.successful_payment;
+      const purchaseId = invoice_payload;
+      const telegramId = update.message.from.id.toString();
+      logger.info(
+        `[STARS_WEBHOOK] Received payment for purchase ID: ${purchaseId}`
+      );
+
+      try {
+        await WebhookService.processSuccessfulPayment(purchaseId, telegramId);
+        logger.info(
+          `[STARS_WEBHOOK] Purchase ${purchaseId} processed successfully.`
+        );
+      } catch (error) {
+        logger.error(
+          `[STARS_WEBHOOK] Error processing payment for purchase ID ${purchaseId}: ${error}`
+        );
+        await WebhookController.sendMessage(
+          update.message.from.id,
+          "❌ Sorry, there was an issue processing your payment."
+        );
+      }
+    }
+
+    res.sendStatus(200);
+  }
+
+  // --- Helper to send text messages ---
+  public static async sendMessage(
+    chatId: number | string,
+    text: string,
+    keyboard?: any
+  ) {
+    const body: any = { chat_id: chatId.toString(), text };
+    if (keyboard) body.reply_markup = keyboard;
+
+    const res = await fetch(
+      `https://api.telegram.org/bot${BOT_TOKEN}/sendMessage`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      }
+    );
+
+    const data = await res.json();
+    if (!data.ok) console.error("[SEND_MESSAGE] Telegram error:", data);
+  }
+
+  // --- Helper to send photo with inline keyboard ---
+  private static async sendPhoto(
+    chatId: number | string,
+    caption: string,
+    photoPath: string,
+    keyboard?: any
+  ) {
+    const body: any = {
+      chat_id: chatId.toString(),
+      caption,
+      photo: photoPath,
+    };
+    if (keyboard) body.reply_markup = keyboard;
+
+    await fetch(
+      `https://api.telegram.org/bot${BOT_TOKEN}/sendPhoto`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      }
+    );
+  }
+}

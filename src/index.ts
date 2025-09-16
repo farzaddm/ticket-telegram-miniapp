@@ -10,9 +10,11 @@ import { setupSwagger } from "./utils/swagger";
 import { checkForTournament } from "./utils/tournamentChecker";
 import cron from "node-cron";
 import cors from "cors";
+import path from "path";
 dotenv.config();
 
 const app = express();
+app.use("/pictures", express.static(path.join(__dirname, "..", "pictures")));
 app.use(helmet());
 app.use(morgan("dev"));
 app.use(express.json());

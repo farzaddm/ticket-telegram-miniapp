@@ -142,43 +142,61 @@ export class UserController {
   }
 
 
-  // static async sellTicket(req: Request, res: Response) {
-  //   const telegramId = req.params.id;
-  //   try {
-  //     const userRepo = AppDataSource.getRepository(User);
-  //     const ticketRepo = AppDataSource.getRepository(Ticket);
+  static async refundTicket(req: Request, res: Response) {
+    const telegramId = req.params.id;
+    const count = parseInt(req.query.count as string) || 1;
 
-  //     const user = await userRepo.findOne({
-  //       where: { telegramId },
-  //       relations: ["tickets"],
-  //     });
-  //     if (!user) {
-  //       return res.status(404).json({ error: "User not found" });
-  //     }
+    try {
+      const userRepo = AppDataSource.getRepository(User);
+      const tourRepo = AppDataSource.getRepository(Tournament);
+      const currentTournament = await tourRepo.findOne({
+        where: { status: tournamentStatus.ACTIVE },
+      });
+      if (!currentTournament) {
+        return res.status(400).json({ error: "No active tournament found" });
+      }
 
-  //     if (user.yellowTickets <= 0) {
-  //       return res.status(400).json({ error: "No tickets to sell" });
-  //     }
+      const user = await userRepo.findOne({
+        where: { telegramId },
+        relations: ["tickets"],
+      });
+      if (!user) {
+        return res.status(404).json({ error: "User not found" });
+      }
 
-  //     const ticket = await ticketRepo.findOne({
-  //       where: {
-  //         user: { telegramId: user.telegramId },
-  //         status: TicketStatus.PAID,
-  //       },
-  //       relations: ["user"],
-  //     });
-  //     if (!ticket) {
-  //       return res.status(400).json({ error: "No tickets to sell" });
-  //     }
-  //     ticket.status = TicketStatus.REFUNDED;
-  //     await ticketRepo.save(ticket);
+      if (user.yellowTickets < count) {
+        return res.status(400).json({ error: "No tickets to sell" });
+      }
 
-  //     user.yellowTickets -= 1;
-  //     await userRepo.save(user);
+      if (!user.walletAddress) {
+        return res.status(400).json({ error: "User wallet not set" });
+      }
 
-  //     return res.json({ message: "Ticket sold successfully" });
-  //   } catch (error: any) {
-  //     return res.status(500).json({ error: error.message });
-  //   }
-  // }
+      const refundAmount = currentTournament.ton * count;
+      logger.info(`[SELL_TICKET] Refunding ${refundAmount} TON to user ${telegramId} for ${count} tickets`);
+      const refundOk = await paymentService.refundTonPayment(
+        user.walletAddress,
+        refundAmount,
+        `refund-${telegramId}-${Date.now()}`, // unique purchaseId/comment
+      );
+
+      if (!refundOk) {
+        logger.error(`[TicketController] Refund failed for user ${telegramId}`);
+        return res.status(500).json({ error: "Refund failed" });
+      }
+
+      user.yellowTickets -= count;
+      user.totalTicketsBought -= count;
+      await userRepo.save(user);
+
+      currentTournament.ticketsSold -= count;
+      await tourRepo.save(currentTournament);
+
+      logger.info(`[SELL_TICKET] Successfully refunded ${refundAmount} TON to user ${telegramId}`);
+
+      return res.json({ message: "Ticket sold successfully" });
+    } catch (error: any) {
+      return res.status(500).json({ error: error.message });
+    }
+  }
 }
