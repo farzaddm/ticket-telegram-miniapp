@@ -5,6 +5,7 @@ import { verifyTelegramAuth } from "../utils/verifyTelegram";
 import logger from "../utils/logger";
 import { Tournament, tournamentStatus } from "../entities/tournament.entity";
 import * as querystring from "querystring"
+import { generateRefCode } from "../utils/generateRefCode";
 
 const botToken = process.env.BOT_TOKEN;
 
@@ -42,7 +43,7 @@ export class AppController {
           firstName,
           lastName,
           username,
-          refralCode: Math.random().toString(36).substring(2, 15),
+          refralCode: generateRefCode(),
           totalTicketsBought: 0,
         });
         await userRepo.save(user);

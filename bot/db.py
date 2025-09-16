@@ -9,6 +9,8 @@ import uuid
 from dotenv import load_dotenv
 import os
 from datetime import datetime
+import random
+import string
 
 
 load_dotenv()
@@ -117,6 +119,11 @@ def get_user_info(page: int = 1, page_size: int = 10, descending: bool = True):
     finally:
         db.close()
 
+def generate_ref_code(length=12):
+    # generate base36 (letters + digits) like JS
+    chars = String.ascii_lowercase + string.digits
+    return ''.join(random.choice(chars) for _ in range(length))
+
 def addBlackTicket(refralCode: str, invited_tel_id: str, username: str, lastname: str, firstname: str) -> bool:
     db = SessionLocal()
     try:
@@ -128,7 +135,7 @@ def addBlackTicket(refralCode: str, invited_tel_id: str, username: str, lastname
                 firstName=firstname,
                 lastName=lastname,
                 username=username,
-                refralCode=str(uuid.uuid4())[:8]  # generate a random referral code
+                refralCode=generate_ref_code()
             )
             db.add(new_user)
             db.commit()

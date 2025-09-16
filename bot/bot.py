@@ -40,7 +40,6 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     username = update.message.from_user.username
     first_name = update.message.from_user.first_name
     last_name = update.message.from_user.last_name
-    print("username:", username,"name:", first_name, last_name)
     if args:
         try:
             refral_code = args[0]
