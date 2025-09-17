@@ -100,4 +100,31 @@ export class WebhookService {
       await queryRunner.release();
     }
   }
+
+  public static async closeActiveTournament() {
+    try{
+      const tourRepo = AppDataSource.getRepository(Tournament);
+      const activeTournament = await tourRepo.findOne({ where: { status: tournamentStatus.ACTIVE } });
+      if (!activeTournament) return "No active tournament found";
+      if (activeTournament.isClosed) return "Tournament is already closed";
+      
+      activeTournament.status = tournamentStatus.FINISHED;
+      activeTournament.isClosed = true;
+      await tourRepo.save(activeTournament);
+      return "Tournament closed successfully";
+    } catch (error) { 
+    }
+  }
+
+  public static async isTournamentClosed() {
+    try {
+      const tourRepo = AppDataSource.getRepository(Tournament);
+      const activeTournament = await tourRepo.findOne({ where: { status: tournamentStatus.ACTIVE } });
+      if (!activeTournament) return true;
+      return activeTournament.isClosed;
+
+    } catch (error) {
+
+    }
+  }
 }

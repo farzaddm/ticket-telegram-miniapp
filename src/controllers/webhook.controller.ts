@@ -23,6 +23,7 @@ const adminSessions: Record<string, AdminSession> = {};
 const adminMenuKeyboard = {
   inline_keyboard: [
     [{ text: "Edit Tournament", callback_data: "edit_tournament" }],
+    [{ text: "Close Bot", callback_data: "close_bot" }],
     [{ text: "Users Info", callback_data: "users_info" }],
     [{ text: "Send Message", callback_data: "send_message" }],
     [{ text: "🚪 Cancel / Exit", callback_data: "cancel" }],
@@ -49,6 +50,17 @@ export class WebhookController {
       const username = update.message.from.username;
       const first_name = update.message.from.first_name;
       const last_name = update.message.from.last_name;
+
+      const isClosed = await WebhookService.isTournamentClosed();
+      if (isClosed) {
+        logger.info(
+          `[WEBHOOK] Tournament is closed. Informing user ${username}.`
+        );
+        return await WebhookController.sendMessage(
+          chatId,
+          "❌ Sorry, the tournament is currently closed. Please try again later."
+        );
+      }
 
       try {
         let started_user = await WebhookService.findUserByTelegramId(
@@ -252,6 +264,11 @@ Here’s how it works:
             ADMIN_ID,
             "✉️ Enter the target User ID:"
           );
+          break;
+
+        case "close_bot":
+          const message = await WebhookService.closeActiveTournament();
+          await WebhookController.sendMessage(ADMIN_ID, message);
           break;
 
         case "cancel":

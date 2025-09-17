@@ -29,6 +29,9 @@ export class Tournament {
   @Column({ default: 222 })
   star!: number;
 
+  @Column({ default: false})
+  isClosed!: boolean;
+
   @OneToMany(() => Purchase, (ticket) => ticket.tournament)
   purchases!: Purchase[];
 }
