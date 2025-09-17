@@ -5,6 +5,7 @@ import { Purchase, CurrencyType, PurchaseStatus } from "../entities/purchase.ent
 import { PaymentService } from "../services/payment.service";
 import { Tournament, tournamentStatus } from "../entities/tournament.entity";
 import logger from "../utils/logger";
+import { broadcastTournamentState } from "..";
 
 const paymentService = new PaymentService();
 
@@ -129,6 +130,8 @@ export class UserController {
             await tourRepo.save(currentTournament!);
             await userRepo.save(user);
           }
+
+          await broadcastTournamentState();
 
           console.log(`TON payment verified and purchase ${purchaseId} updated.`);
           return res.json({ status: 'paid' });

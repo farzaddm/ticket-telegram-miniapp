@@ -80,11 +80,7 @@ export class PaymentService {
     };
   }
 
-  async createPaymentLink(
-    orderId: string,
-    currency: CurrencyType,
-    count: number
-  ) {
+  async createPaymentLink(orderId: string, currency: CurrencyType, count: number) {
     logger.info(
       `[PAYMENT_SERVICE] Creating payment link for order ID: ${orderId} with currency: ${currency}`
     );

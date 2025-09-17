@@ -11,9 +11,45 @@ import { checkForTournament } from "./utils/tournamentChecker";
 import cron from "node-cron";
 import cors from "cors";
 import path from "path";
+import http from "http";
+import { Server } from "socket.io";
+import { Tournament, tournamentStatus } from "./entities/tournament.entity";
 dotenv.config();
 
 const app = express();
+const server = http.createServer(app);
+
+const io = new Server(server, {
+  cors: {
+    origin: "*", // in prod: set to your frontend domain
+  },
+});
+
+// Broadcast function
+export async function broadcastTournamentState() {
+  const repo = AppDataSource.getRepository(Tournament);
+  const tournament = await repo.findOne({ where: { status: tournamentStatus.ACTIVE } });
+  if (!tournament) return;
+  logger.info(`[BROADCAST] Broadcasting tournament state: ${tournament.ticketsSold}/${tournament.totalTickets} tickets sold.`);
+
+  io.emit("tournamentState", {
+    totalTickets: tournament.totalTickets,
+    ticketsSold: tournament.ticketsSold,
+  });
+}
+
+// Handle socket connections
+io.on("connection", (socket) => {
+  console.log("Client connected:", socket.id);
+
+  // Send current state immediately
+  broadcastTournamentState();
+
+  socket.on("disconnect", () => {
+    console.log("Client disconnected:", socket.id);
+  });
+});
+
 app.use("/pictures", express.static(path.join(__dirname, "..", "pictures")));
 app.use(helmet());
 app.use(morgan("dev"));
@@ -31,11 +67,12 @@ console.log(path.join(__dirname, "..", "pictures"));
 setupRoutes(app);
 setupSwagger(app);
 
+
 const PORT = process.env.PORT || 3000;
 AppDataSource.initialize()
   .then(() => {
     logger.info("Database connected...");
-    app.listen(PORT, () => {
+    server.listen(PORT, () => {
       logger.info(`🚀 Server running at http://localhost:${PORT}`);
     });
 

@@ -3,6 +3,7 @@ import { Purchase, PurchaseStatus } from "../entities/purchase.entity";
 import { User } from "../entities/user.entity";
 import { Tournament, tournamentStatus } from "../entities/tournament.entity";
 import { generateRefCode } from "../utils/generateRefCode";
+import { broadcastTournamentState } from "..";
 
 export class WebhookService {
   public static async findUserByTelegramId(telegramId: string) {
@@ -89,6 +90,7 @@ export class WebhookService {
           await userRepo.save(user);
         }
         await queryRunner.commitTransaction();
+        await broadcastTournamentState();
       } else {
         await queryRunner.rollbackTransaction();
         throw new Error("Purchase not found or already processed.");
