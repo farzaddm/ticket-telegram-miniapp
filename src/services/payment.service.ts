@@ -2,13 +2,9 @@ import { AppDataSource } from "../data-source";
 import { CurrencyType, Purchase } from "../entities/purchase.entity";
 import { Tournament, tournamentStatus } from "../entities/tournament.entity";
 import logger from "../utils/logger";
-import { TonClient, WalletContractV4, internal } from "@ton/ton";
-import { mnemonicToPrivateKey } from "@ton/crypto";
 
 const BOT_TOKEN = process.env.BOT_TOKEN!;
 const TON_WALLET = process.env.TON_WALLET!; // treasury wallet address (public)
-const TON_MNEMONIC = process.env.TON_MNEMONIC!; // treasury wallet mnemonic (secret!)
-const TON_ENDPOINT =
   process.env.TON_TESTNET_ENDPOINT || "https://testnet.toncenter.com/api/v2/jsonRPC";
 
 
@@ -57,8 +53,7 @@ export class PaymentService {
 
     const amount = currentTournament.ton * count;
     const nanoTon = Math.floor(amount * 1e9);
-    // return `ton://transfer/${TON_WALLET}?amount=${nanoTon}&text=${orderId}`;
-    return `tonhub.com/transfer/${TON_WALLET}?amount=${nanoTon}&text=${orderId}`;
+    return `https://tonhub.com/transfer/${TON_WALLET}?amount=${nanoTon}&text=${orderId}`;
   }
 
   async createPaymentLink(orderId: string, currency: CurrencyType, count: number) {
@@ -118,42 +113,4 @@ export class PaymentService {
     }
   }
 
-  // NEW METHOD: send TON payout (refunds, prizes, etc.)
-  public async refundTonPayment(userWallet: string, amountTon: number, purchaseId: string) {
-    try {
-      logger.info(
-        `[PAYMENT_SERVICE] Refunding ${amountTon} TON to ${userWallet} for purchase ${purchaseId}`,
-      );
-
-      const client = new TonClient({ endpoint: TON_ENDPOINT });
-      const { publicKey, secretKey } = await mnemonicToPrivateKey(
-        TON_MNEMONIC.trim().split(/\s+/),
-      );
-
-      const wallet = WalletContractV4.create({ workchain: 0, publicKey });
-      const walletContract = client.open(wallet);
-
-      const seqno = await walletContract.getSeqno();
-
-      const message = internal({
-        to: userWallet,
-        value: amountTon.toString(), // e.g. "1.5"
-        body: purchaseId, // store order ID in comment
-      });
-
-      await walletContract.sendTransfer({
-        seqno,
-        secretKey,
-        messages: [message],
-      });
-
-      logger.info(
-        `[PAYMENT_SERVICE] Refund of ${amountTon} TON sent to ${userWallet} (seqno: ${seqno})`,
-      );
-      return true;
-    } catch (error: any) {
-      logger.error(`[PAYMENT_SERVICE] Failed to send refund: ${error.message}`);
-      return false;
-    }
-  }
 }

@@ -11,9 +11,8 @@ The API docs are available at: `http://localhost:3001/docs` (Swagger UI)
 
 ## ⚙️ Environment Setup
 
-This project uses **two `.env` files**: one for the backend and one for the bot.
 
-### 🔹 `backend/.env`
+### 🔹 `.env`
 
 ```env
 # 📦 Database Configuration
@@ -25,22 +24,28 @@ DB_DATABASE_NAME=ticket_miniapp_db
 
 # 🌐 Server
 PORT=3001
+FRONTEND_URL=
+BACKEND_URL=
 
 # 🤖 Telegram Bot
 BOT_TOKEN=
 TELEGRAM_WEBHOOK_SECRET=supersecret
+ADMIN_ID=
 
 # 💎 TON Integration
 TON_API_KEY=
 TON_WALLET=
 ```
 
-### 🔹 `bot/.env`
-
-```env
-BOT_TOKEN=
-```
-
 ## 📡 API Usage Examples
 
-You can find example API requests in: `backend/src/request.http`
+You can find example API requests in: `src/request.http`
+
+## Setup bot webhook
+
+You should run this in your terminal
+```sh
+curl -X POST "https://api.telegram.org/bot{BOT_TOKEN}/setWebhook" \
+  -d "url={BACKEND_URL}/api/webhook/telegram" \
+  -d "secret_token={TELEGRAM_WEBHOOK_SECRET}"
+```

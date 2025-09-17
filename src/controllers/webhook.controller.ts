@@ -6,7 +6,8 @@ const WEBHOOK_SECRET = process.env.TELEGRAM_WEBHOOK_SECRET;
 const BOT_TOKEN = process.env.BOT_TOKEN!;
 const ADMIN_ID = process.env.ADMIN_ID!;
 const FRONT_URL = process.env.FRONTEND_URL!;
-const WELCOME_PIC = `${FRONT_URL}/pictures/gift.jpg`;
+const BACK_URL = process.env.BACKEND_URL!;
+const WELCOME_PIC = `${BACK_URL}/pictures/gift.jpg`;
 const ADMIN_PASSWORD = "1234";
 
 // In-memory admin sessions to track conversation steps
@@ -330,7 +331,7 @@ export class WebhookController {
     };
     if (keyboard) body.reply_markup = keyboard;
 
-    await fetch(
+    const res = await fetch(
       `https://api.telegram.org/bot${BOT_TOKEN}/sendPhoto`,
       {
         method: "POST",
@@ -338,5 +339,8 @@ export class WebhookController {
         body: JSON.stringify(body),
       }
     );
+    logger.info(photoPath);
+    const data = await res.json();
+    if (!data.ok) console.error("[SEND_PHOTO] Telegram error:", data);
   }
 }
