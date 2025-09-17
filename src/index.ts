@@ -78,7 +78,7 @@ AppDataSource.initialize()
 
 
     // Schedule to run every day at 2:10 AM
-    cron.schedule("55 11 * * *", async () => {
+    cron.schedule("14 19 * * *", async () => {
       logger.info("✅ Cron job triggered")
       await checkForTournament();
     });
