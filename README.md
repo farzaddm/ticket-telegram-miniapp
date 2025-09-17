@@ -49,3 +49,9 @@ curl -X POST "https://api.telegram.org/bot{BOT_TOKEN}/setWebhook" \
   -d "url={BACKEND_URL}/api/webhook/telegram" \
   -d "secret_token={TELEGRAM_WEBHOOK_SECRET}"
 ```
+
+The result should be:
+
+```json
+{"ok":true,"result":true,"description":"Webhook was set"}
+```

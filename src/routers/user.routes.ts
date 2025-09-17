@@ -93,6 +93,4 @@ router.get("/:id/buy", UserController.buyTicket);
  */
 router.get("/verify/:id", UserController.verifyTonPayment);
 
-router.post("refund/:telegramId", UserController.refundTicket);
-
 export default router;
