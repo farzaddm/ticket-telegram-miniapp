@@ -47,16 +47,14 @@ export class WebhookService {
     return tourRepo.findOne({ where: { status: tournamentStatus.ACTIVE } });
   }
 
-  public static async createAndSaveTournament(tournamentData: any) {
+  public static async editActiveTournament(tournamentData: any) {
     const tourRepo = AppDataSource.getRepository(Tournament);
-    const newTournament = tourRepo.create({
-      ton: tournamentData.ton,
-      star: tournamentData.star,
-      totalTickets: tournamentData.tickets,
-      ticketsSold: 0,
-      status: tournamentStatus.ACTIVE,
-    });
-    return tourRepo.save(newTournament);
+    const activeTournament = await tourRepo.findOne({ where: { status: tournamentStatus.ACTIVE } });
+    if (!activeTournament) throw new Error("No active tournament found");
+    activeTournament.ton = tournamentData.ton;
+    activeTournament.star = tournamentData.star;
+    activeTournament.totalTickets += tournamentData.tickets;
+    return tourRepo.save(activeTournament);
   }
 
   public static async processSuccessfulPayment(purchaseId: string, telegramId: string) {

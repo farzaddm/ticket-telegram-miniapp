@@ -22,7 +22,7 @@ const adminSessions: Record<string, AdminSession> = {};
 // Menu keyboard
 const adminMenuKeyboard = {
   inline_keyboard: [
-    [{ text: "Start Tournament", callback_data: "start_tournament" }],
+    [{ text: "Edit Tournament", callback_data: "edit_tournament" }],
     [{ text: "Users Info", callback_data: "users_info" }],
     [{ text: "Send Message", callback_data: "send_message" }],
     [{ text: "🚪 Cancel / Exit", callback_data: "cancel" }],
@@ -50,46 +50,58 @@ export class WebhookController {
       const first_name = update.message.from.first_name;
       const last_name = update.message.from.last_name;
 
-      // Handle referral code
-      const args = update.message.text.split(" ").slice(1);
-      if (args.length) {
-        try {
-          let invited_user = await WebhookService.findUserByTelegramId(
-            telegram_id
-          );
-          if (!invited_user) {
-            invited_user = await WebhookService.createAndSaveUser({
-              telegramId: telegram_id,
-              username,
-              firstName: first_name,
-              lastName: last_name,
-            });
-            const refUser = await WebhookService.findUserByRefCode(args[0]);
+      try {
+        let started_user = await WebhookService.findUserByTelegramId(
+          telegram_id
+        );
+        if (!started_user) {
+          started_user = await WebhookService.createAndSaveUser({
+            telegramId: telegram_id,
+            username,
+            firstName: first_name,
+            lastName: last_name,
+          });
+          // Handle referral code
+          const args = update.message.text.split(" ").slice(1);
+          if (args.length) {
+          const refUser = await WebhookService.findUserByRefCode(args[0]);
 
-            if (refUser) {
-              await WebhookService.incrementReferrals(refUser);
-              logger.info(
-                `[REFERRAL] User ${refUser.username} referred new user ${username} and earned 1 black ticket.`
-              );
-            }
-          }
-        } catch {
-          logger.error("[WEBHOOK] Error handling referral code on /start");
+          if (refUser) {
+            await WebhookService.incrementReferrals(refUser);
+            logger.info(
+              `[REFERRAL] User ${refUser.username} referred new user ${username} and earned 1 black ticket.`
+            );
+          }}
         }
+      } catch {
+        logger.error("[WEBHOOK] Error handling referral code on /start");
       }
 
       const keyboard = {
         inline_keyboard: [
           [
-            { text: "Open App", web_app: { url: FRONT_URL } },
-            { text: "Subscribe channel", url: "https://t.me/TournamentGift" },
+            { text: "🚀 Open App", web_app: { url: FRONT_URL } }],
+            [{ text: "📢 Subscribe channel", url: "https://t.me/TournamentGift" },
           ],
         ],
       };
 
+      const welcomeMessage = `
+🎟️ Hey, @${username}! Welcome to Tournamentgift 🚀
+
+GoldenTickets is your gateway to exciting tournaments where every ticket brings you closer to amazing rewards. ✨
+
+Here’s how it works:
+- 🎫 Buy tickets using TON or Stars.
+- 👥 Invite friends — Get one black ticket!
+- 💎 Track your tickets and wins directly inside this bot.
+
+👉 Tap the button below to start buying tickets and secure your spot in the tournament!
+`;
+
       await WebhookController.sendPhoto(
         chatId,
-        "Welcome to my mini app! 👋",
+        welcomeMessage,
         WELCOME_PIC,
         keyboard
       );
@@ -134,38 +146,37 @@ export class WebhookController {
           break;
 
         // Tournament Steps
-        case "start_tournament_step1":
-          session.tickets = parseInt(update.message.text) || 2500;
-          session.step = "start_tournament_step2";
+        case "edit_tournament_step1":
+          session.tickets = parseInt(update.message.text) || 0;
+          session.step = "edit_tournament_step2";
           await WebhookController.sendMessage(ADMIN_ID, "💰 Enter TON value:");
           break;
 
-        case "start_tournament_step2":
+        case "edit_tournament_step2":
           session.ton = parseInt(update.message.text);
-          session.step = "start_tournament_step3";
+          session.step = "edit_tournament_step3";
           await WebhookController.sendMessage(ADMIN_ID, "⭐ Enter Star value:");
           break;
 
-        case "start_tournament_step3":
+        case "edit_tournament_step3":
           const star = parseInt(update.message.text);
           const activeTournament = await WebhookService.findActiveTournament();
-          if (activeTournament) {
+          if (!activeTournament) {
             await WebhookController.sendMessage(
               ADMIN_ID,
-              "❌ There is already an active tournament. End it before starting a new one."
+              "❌ No active tournament found."
             );
             session.step = "menu";
             break;
           }
-          await WebhookService.createAndSaveTournament({
+          await WebhookService.editActiveTournament({
             tickets: session.tickets!,
             ton: session.ton!,
             star: star,
           });
           await WebhookController.sendMessage(
             ADMIN_ID,
-            `🎉 Tournament created with Tickets:${session.tickets}, TON:${session.ton}, STAR:${star}\n📋 Admin Menu:`,
-            adminMenuKeyboard
+            `✅ Tournament updated:\n- add Tickets: ${session.tickets}\n- TON: ${session.ton}\n- STAR: ${star}`
           );
           session.step = "menu";
           break;
@@ -214,27 +225,23 @@ export class WebhookController {
       const callbackData = update.callback_query.data;
 
       switch (callbackData) {
-        case "start_tournament":
-          session.step = "start_tournament_step1";
+        case "edit_tournament":
+          session.step = "edit_tournament_step1";
           adminSessions[ADMIN_ID] = session;
           await WebhookController.sendMessage(
             ADMIN_ID,
-            "🎟️ Enter total number of tickets (e.g. 2500):"
+            "🎟️ Enter the number of ticket that you want to add to current tournament (e.g. 2500):"
           );
           break;
 
         case "users_info":
-          const users = await WebhookService.getAllUsers();
-          let info = `👥 Total Users: ${users.length}\n\n`;
-          users.forEach((u, i) => {
-            info += `#${i + 1}👤 ID: ${u.telegramId}\n`;
-            info += `Username: ${u.username || "N/A"}\n`;
-            info += `Tickets: ${u.yellowTickets}\n`;
-            info += `Referrals: ${u.referralsCount}\n\n`;
-          });
+          const users = await WebhookService.getAllUsers();          
           await WebhookController.sendMessage(
             ADMIN_ID,
-            info || "No users found."
+            `👥 Total Users: ${users.length}\n\n` + 
+            users.map((user, index) =>
+              `${index + 1}. '${user.telegramId}' (@${user.username || "N/A"}) \n   - Yellow Tickets: ${user.yellowTickets}`
+            ).join("\n")
           );
           break;
 

@@ -20,7 +20,7 @@ type LeaderboardUser = {
 
 export class AppController {
   static async launchApp(req: Request, res: Response) {
-    const { telegramId, firstName, lastName, username } = req.body;
+    const { telegramId, username } = req.body;
     const { initData } = req.body
     const data = querystring.parse(initData);
 
@@ -38,18 +38,7 @@ export class AppController {
       const userRepo = AppDataSource.getRepository(User);
       let user = await userRepo.findOne({ where: { telegramId } });
       if (!user) {
-        user = userRepo.create({
-          telegramId,
-          firstName,
-          lastName,
-          username,
-          refralCode: generateRefCode(),
-          totalTicketsBought: 0,
-        });
-        await userRepo.save(user);
-        logger.info(
-          `[LAUNCH_APP] New user created: ${username} (ID: ${telegramId})`
-        );
+        return res.status(409).json({ message: "The bot is full" });
       }
       const tourRepo = AppDataSource.getRepository(Tournament);
       const currentTournament = await tourRepo.findOne({
