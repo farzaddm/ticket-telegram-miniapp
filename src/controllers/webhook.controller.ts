@@ -268,7 +268,7 @@ Here’s how it works:
 
         case "close_bot":
           const message = await WebhookService.closeActiveTournament();
-          await WebhookController.sendMessage(ADMIN_ID, message);
+          await WebhookController.sendMessage(ADMIN_ID, message as string);
           break;
 
         case "cancel":
