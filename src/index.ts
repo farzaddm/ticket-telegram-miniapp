@@ -62,7 +62,6 @@ app.use(
     credentials: true,
   })
 );
-console.log(path.join(__dirname, "..", "pictures"));
 
 setupRoutes(app);
 setupSwagger(app);

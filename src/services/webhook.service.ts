@@ -165,7 +165,6 @@ export class WebhookService {
       if (!activeTournament) return "No active tournament found";
       if (activeTournament.isClosed) return "Tournament is already closed";
 
-      activeTournament.status = tournamentStatus.FINISHED;
       activeTournament.isClosed = true;
       await tourRepo.save(activeTournament);
       return "Tournament closed successfully";
