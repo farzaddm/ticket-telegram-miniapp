@@ -130,6 +130,7 @@ Here’s how it works:
         ADMIN_ID,
         "🔑 Please enter the admin password:"
       );
+      logger.info("[ADMIN] Admin access requested, awaiting password.");
       return res.sendStatus(200);
     }
 
@@ -148,12 +149,14 @@ Here’s how it works:
               "📋 Admin Menu:",
               adminMenuKeyboard
             );
+            logger.info("[ADMIN] Admin logged in successfully.");
           } else {
             delete adminSessions[ADMIN_ID];
             await WebhookController.sendMessage(
               ADMIN_ID,
               "❌ Wrong password. Access denied."
             );
+            logger.warn("[ADMIN] Admin provided wrong password.");
           }
           break;
 
@@ -179,6 +182,7 @@ Here’s how it works:
               "❌ No active tournament found."
             );
             session.step = "menu";
+            logger.info("[ADMIN] No active tournament found during edit.");
             break;
           }
           await WebhookService.editActiveTournament({
@@ -191,6 +195,7 @@ Here’s how it works:
             `✅ Tournament updated:\n- add Tickets: ${session.tickets}\n- TON: ${session.ton}\n- STAR: ${star}`
           );
           session.step = "menu";
+          logger.info("[ADMIN] Tournament edited successfully.");
           break;
 
         // Send Message Steps
@@ -217,11 +222,13 @@ Here’s how it works:
               "📋 Admin Menu:",
               adminMenuKeyboard
             );
+            logger.info(`[ADMIN] Message sent to user ID ${session.target_user_id}`);
           } catch (e) {
             await WebhookController.sendMessage(
               ADMIN_ID,
               `❌ Failed to send message: ${e}`
             );
+            logger.error(`[ADMIN] Failed to send message to user ID ${session.target_user_id}: ${e}`);
           }
           session.step = "menu";
           break;
@@ -247,7 +254,15 @@ Here’s how it works:
           break;
 
         case "users_info":
-          const users = await WebhookService.getAllUsers();          
+          const users = await WebhookService.getAllUsers();    
+          if (!users) {
+            await WebhookController.sendMessage(
+              ADMIN_ID,
+              "❌ No users found in the database."
+            );
+            logger.info("[ADMIN] No users found in database.");
+            break;
+          }      
           await WebhookController.sendMessage(
             ADMIN_ID,
             `👥 Total Users: ${users.length}\n\n` + 
@@ -255,6 +270,12 @@ Here’s how it works:
               `${index + 1}. '${user.telegramId}' (@${user.username || "N/A"}) \n   - Yellow Tickets: ${user.yellowTickets}`
             ).join("\n")
           );
+          await WebhookController.sendMessage(
+              ADMIN_ID,
+              "📋 Admin Menu:",
+              adminMenuKeyboard
+            );
+          logger.info("[ADMIN] Displayed users info.");
           break;
 
         case "send_message":
@@ -277,6 +298,7 @@ Here’s how it works:
             ADMIN_ID,
             "❌ Admin session cancelled."
           );
+          logger.info("[ADMIN] Admin session cancelled.");
           break;
       }
 
@@ -338,7 +360,7 @@ Here’s how it works:
     );
 
     const data = await res.json();
-    if (!data.ok) console.error("[SEND_MESSAGE] Telegram error:", data);
+    if (!data.ok) logger.error("[SEND_MESSAGE] Telegram error:", data);
   }
 
   // --- Helper to send photo with inline keyboard ---
@@ -365,6 +387,6 @@ Here’s how it works:
     );
     logger.info(photoPath);
     const data = await res.json();
-    if (!data.ok) console.error("[SEND_PHOTO] Telegram error:", data);
+    if (!data.ok) logger.error("[SEND_PHOTO] Telegram error:", data);
   }
 }

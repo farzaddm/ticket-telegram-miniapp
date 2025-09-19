@@ -5,15 +5,15 @@ import { setupRoutes } from "./routers/index.routes";
 import morgan from "morgan";
 import logger from "./utils/logger";
 import helmet from "helmet";
-import dotenv from "dotenv";
 import { setupSwagger } from "./utils/swagger";
 import { checkForTournament } from "./utils/tournamentChecker";
+import { Tournament, tournamentStatus } from "./entities/tournament.entity";
 import cron from "node-cron";
 import cors from "cors";
 import path from "path";
 import http from "http";
 import { Server } from "socket.io";
-import { Tournament, tournamentStatus } from "./entities/tournament.entity";
+import dotenv from "dotenv";
 dotenv.config();
 
 const app = express();
@@ -39,11 +39,11 @@ export async function broadcastTournamentState() {
 }
 
 // Handle socket connections
-io.on("connection", (socket) => {
+io.on("connection", async (socket) => {
   console.log("Client connected:", socket.id);
 
   // Send current state immediately
-  broadcastTournamentState();
+  await broadcastTournamentState();
 
   socket.on("disconnect", () => {
     console.log("Client disconnected:", socket.id);
@@ -79,7 +79,7 @@ AppDataSource.initialize()
 
     // Schedule to run every day at 2:10 AM
     cron.schedule("14 19 * * *", async () => {
-      logger.info("✅ Cron job triggered")
+      logger.info("Cron job triggered")
       await checkForTournament();
     });
   })

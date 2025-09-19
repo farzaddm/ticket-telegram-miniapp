@@ -39,6 +39,7 @@ export class UserController {
       const user = await userRepo.findOne({ where: { telegramId } });
       if (!user) {
         await queryRunner.rollbackTransaction();
+        logger.warn(`[BUY_TICKET] User with telegramId ${telegramId} not found`);
         return res.status(404).json({ error: "User not found" });
       }
 
@@ -47,6 +48,7 @@ export class UserController {
       });
       if (!currentTournament) {
         await queryRunner.rollbackTransaction();
+        logger.error(`[BUY_TICKET] No active tournament found when user ${telegramId} attempted to buy tickets`);
         return res
           .status(400)
           .json({ message: "There is no active tournament" });
@@ -133,7 +135,7 @@ export class UserController {
 
           await broadcastTournamentState();
 
-          console.log(`TON payment verified and purchase ${purchaseId} updated.`);
+          logger.info(`[VERIFY_TON_PAYMENT] Purchase ID ${purchaseId} marked as PAID and user ${user?.telegramId} updated.`);
           return res.json({ status: 'paid' });
         }
       }

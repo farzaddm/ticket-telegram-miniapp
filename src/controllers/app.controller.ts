@@ -5,7 +5,6 @@ import { verifyTelegramAuth } from "../utils/verifyTelegram";
 import logger from "../utils/logger";
 import { Tournament, tournamentStatus } from "../entities/tournament.entity";
 import * as querystring from "querystring"
-import { generateRefCode } from "../utils/generateRefCode";
 
 const botToken = process.env.BOT_TOKEN;
 

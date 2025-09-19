@@ -7,8 +7,6 @@ import { beginCell, Cell } from "@ton/ton";
 
 const BOT_TOKEN = process.env.BOT_TOKEN!;
 const TON_WALLET = process.env.TON_WALLET!; // treasury wallet address (public)
-process.env.TON_TESTNET_ENDPOINT ||
-  "https://testnet.toncenter.com/api/v2/jsonRPC";
 
 export class PaymentService {
   private async createStarsInvoice(orderId: string, count: number) {
@@ -63,11 +61,10 @@ export class PaymentService {
 
     // create TON payload as a Cell with text comment (UUID)
     const body = beginCell()
-        .storeUint(0, 32)          // indicates text comment
-        .storeStringTail(orderId)   // store your UUID safely
+        .storeUint(0, 32)
+        .storeStringTail(orderId)
         .endCell();
 
-    // Transaction request object for TON Connect
     return {
       validUntil: Math.floor(Date.now() / 1000) + 300, // 5 minutes validity
       messages: [
@@ -135,41 +132,41 @@ export class PaymentService {
       const requiredAmountNanoTon = purchase.ticketCount * 1e9; // 1 TON = 1e9 nanoTONs
 
       // check each transaction
-        for (const tx of data.transactions) {
-            try {
-                const value = Number(tx.in_msg?.value ?? 0);
-                const dest = tx.in_msg?.destination?.address;
+      for (const tx of data.transactions) {
+        try {
+          const value = Number(tx.in_msg?.value ?? 0);
+          const dest = tx.in_msg?.destination?.address;
 
-                if (value < requiredAmountNanoTon) continue;
-                if (dest !== TON_WALLET) continue;
+          if (value < requiredAmountNanoTon) continue;
+          if (dest !== TON_WALLET) continue;
 
-                // decode comment payload if exists
-                const payloadBase64 = tx.in_msg?.msg_data?.body;
-                if (!payloadBase64) continue;
+          // decode comment payload if exists
+          const payloadBase64 = tx.in_msg?.msg_data?.body;
+          if (!payloadBase64) continue;
 
-                logger.info(`payloadBase64: ${payloadBase64}`);
+          logger.info(`payloadBase64: ${payloadBase64}`);
 
-                const cell = Cell.fromBoc(Buffer.from(payloadBase64, "base64"))[0];
-                const slice = cell.beginParse();
+          const cell = Cell.fromBoc(Buffer.from(payloadBase64, "base64"))[0];
+          const slice = cell.beginParse();
 
-                const op = slice.loadUint(32); // should be 0 for text comment
-                if (op !== 0) continue;
+          const op = slice.loadUint(32); // should be 0 for text comment
+          if (op !== 0) continue;
 
-                const comment = slice.loadStringTail();
-                logger.info(`Decoded comment: ${comment}`);
+          const comment = slice.loadStringTail();
+          logger.info(`Decoded comment: ${comment}`);
 
-                if (comment === purchaseId) {
-                    logger.info(`[PAYMENT_SERVICE] Verified TON payment for purchase ${purchaseId}`);
-                    return true;
-                }
-            } catch (err) {
-                console.error(`[PAYMENT_SERVICE] Error decoding transaction:`, err);
-                continue;
-            }
+          if (comment === purchaseId) {
+              logger.info(`[PAYMENT_SERVICE] Verified TON payment for purchase ${purchaseId}`);
+              return true;
+          }
+        } catch (err) {
+          console.error(`[PAYMENT_SERVICE] Error decoding transaction:`, err);
+          continue;
         }
+      }
 
-        logger.info(`[PAYMENT_SERVICE] TON payment verification failed for purchase ${purchaseId}`);
-        return false;
+      logger.info(`[PAYMENT_SERVICE] TON payment verification failed for purchase ${purchaseId}`);
+      return false;
     } catch (error: any) {
       logger.error(
         `[PAYMENT_SERVICE] Failed to verify TON payment: ${error.message}`
