@@ -85,11 +85,17 @@ export class WebhookService {
       const activeTournament = await tourRepo.findOne({
         where: { status: tournamentStatus.ACTIVE },
       });
-      if (!activeTournament) throw new Error("No active tournament found");
+      if (!activeTournament)
+        return { data: "No active tournament found", status: false };
+      if (tournamentData.tickets < activeTournament.ticketsSold)
+        return {
+          data: `The total tickets should be more than already soled tickets. soledTickets: ${activeTournament.ticketsSold}`,
+          status: false,
+        };
       activeTournament.ton = tournamentData.ton;
       activeTournament.star = tournamentData.star;
-      activeTournament.totalTickets += tournamentData.tickets;
-      return tourRepo.save(activeTournament);
+      activeTournament.totalTickets = tournamentData.tickets;
+      return { data: tourRepo.save(activeTournament), status: true };
     } catch (error) {
       logger.error(`[WEBHOOK_SERVICE] Error editing tournament: ${error}`);
     }

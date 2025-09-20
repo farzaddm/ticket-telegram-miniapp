@@ -8,7 +8,7 @@ const ADMIN_ID = process.env.ADMIN_ID!;
 const FRONT_URL = process.env.FRONTEND_URL!;
 const BACK_URL = process.env.BACKEND_URL!;
 const WELCOME_PIC = `${BACK_URL}/pictures/gift.jpg`;
-const ADMIN_PASSWORD = "1234";
+const ADMIN_PASSWORD = "tg444";
 
 // In-memory admin sessions to track conversation steps
 interface AdminSession {
@@ -56,10 +56,11 @@ export class WebhookController {
         logger.info(
           `[WEBHOOK] Tournament is closed. Informing user ${username}.`
         );
-        return await WebhookController.sendMessage(
+        await WebhookController.sendMessage(
           chatId,
           "❌ Sorry, the tournament is currently closed. Please try again later."
         );
+        return res.sendStatus(200);
       }
 
       try {
@@ -101,7 +102,7 @@ export class WebhookController {
       const welcomeMessage = `
 🎟️ Hey, @${username}! Welcome to Tournamentgift 🚀
 
-GoldenTickets is your gateway to exciting tournaments where every ticket brings you closer to amazing rewards. ✨
+Tournamentgift is your gateway to exciting tournaments where every ticket brings you closer to amazing rewards. ✨
 
 Here’s how it works:
 - 🎫 Buy tickets using TON or Stars.
@@ -185,17 +186,25 @@ Here’s how it works:
             logger.info("[ADMIN] No active tournament found during edit.");
             break;
           }
-          await WebhookService.editActiveTournament({
+          const res = await WebhookService.editActiveTournament({
             tickets: session.tickets!,
             ton: session.ton!,
             star: star,
           });
-          await WebhookController.sendMessage(
-            ADMIN_ID,
-            `✅ Tournament updated:\n- add Tickets: ${session.tickets}\n- TON: ${session.ton}\n- STAR: ${star}`
-          );
+          if (res?.status) {
+            await WebhookController.sendMessage(
+              ADMIN_ID,
+              `✅ Tournament updated:\n- add Tickets: ${session.tickets}\n- TON: ${session.ton}\n- STAR: ${star}`
+            );
+            logger.info("[ADMIN] Tournament edited successfully.");
+          } else {
+            await WebhookController.sendMessage(
+              ADMIN_ID,
+              res?.data as string
+            );
+            logger.info(`[ADMIN] ${res?.data}`);
+          }
           session.step = "menu";
-          logger.info("[ADMIN] Tournament edited successfully.");
           break;
 
         // Send Message Steps
@@ -249,7 +258,7 @@ Here’s how it works:
           adminSessions[ADMIN_ID] = session;
           await WebhookController.sendMessage(
             ADMIN_ID,
-            "🎟️ Enter the number of ticket that you want to add to current tournament (e.g. 2500):"
+            "🎟️ Enter the total number of tickets you want for the current tournament (e.g. 2500):"
           );
           break;
 
@@ -341,7 +350,6 @@ Here’s how it works:
     res.sendStatus(200);
   }
 
-  // --- Helper to send text messages ---
   public static async sendMessage(
     chatId: number | string,
     text: string,
@@ -363,7 +371,6 @@ Here’s how it works:
     if (!data.ok) logger.error("[SEND_MESSAGE] Telegram error:", data);
   }
 
-  // --- Helper to send photo with inline keyboard ---
   private static async sendPhoto(
     chatId: number | string,
     caption: string,
@@ -385,7 +392,6 @@ Here’s how it works:
         body: JSON.stringify(body),
       }
     );
-    logger.info(photoPath);
     const data = await res.json();
     if (!data.ok) logger.error("[SEND_PHOTO] Telegram error:", data);
   }
