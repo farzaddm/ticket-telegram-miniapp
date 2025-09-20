@@ -26,6 +26,7 @@ const adminMenuKeyboard = {
     [{ text: "Close Bot", callback_data: "close_bot" }],
     [{ text: "Users Info", callback_data: "users_info" }],
     [{ text: "Send Message", callback_data: "send_message" }],
+    [{ text: "Message All Users", callback_data: "send_message_all" }],
     [{ text: "🚪 Cancel / Exit", callback_data: "cancel" }],
   ],
 };
@@ -77,14 +78,15 @@ export class WebhookController {
           // Handle referral code
           const args = update.message.text.split(" ").slice(1);
           if (args.length) {
-          const refUser = await WebhookService.findUserByRefCode(args[0]);
+            const refUser = await WebhookService.findUserByRefCode(args[0]);
 
-          if (refUser) {
-            await WebhookService.incrementReferrals(refUser);
-            logger.info(
-              `[REFERRAL] User ${refUser.username} referred new user ${username} and earned 1 black ticket.`
-            );
-          }}
+            if (refUser) {
+              await WebhookService.incrementReferrals(refUser);
+              logger.info(
+                `[REFERRAL] User ${refUser.username} referred new user ${username} and earned 1 black ticket.`
+              );
+            }
+          }
         }
       } catch {
         logger.error("[WEBHOOK] Error handling referral code on /start");
@@ -92,9 +94,12 @@ export class WebhookController {
 
       const keyboard = {
         inline_keyboard: [
+          [{ text: "🚀 Open App", web_app: { url: FRONT_URL } }],
           [
-            { text: "🚀 Open App", web_app: { url: FRONT_URL } }],
-            [{ text: "📢 Subscribe channel", url: "https://t.me/TournamentGift" },
+            {
+              text: "📢 Subscribe channel",
+              url: "https://t.me/TournamentGift",
+            },
           ],
         ],
       };
@@ -198,10 +203,7 @@ Here’s how it works:
             );
             logger.info("[ADMIN] Tournament edited successfully.");
           } else {
-            await WebhookController.sendMessage(
-              ADMIN_ID,
-              res?.data as string
-            );
+            await WebhookController.sendMessage(ADMIN_ID, res?.data as string);
             logger.info(`[ADMIN] ${res?.data}`);
           }
           session.step = "menu";
@@ -225,21 +227,80 @@ Here’s how it works:
             );
             await WebhookController.sendMessage(
               ADMIN_ID,
-              "✅ Message sent successfully!");
+              "✅ Message sent successfully!"
+            );
             await WebhookController.sendMessage(
               ADMIN_ID,
               "📋 Admin Menu:",
               adminMenuKeyboard
             );
-            logger.info(`[ADMIN] Message sent to user ID ${session.target_user_id}`);
+            logger.info(
+              `[ADMIN] Message sent to user ID ${session.target_user_id}`
+            );
           } catch (e) {
             await WebhookController.sendMessage(
               ADMIN_ID,
               `❌ Failed to send message: ${e}`
             );
-            logger.error(`[ADMIN] Failed to send message to user ID ${session.target_user_id}: ${e}`);
+            logger.error(
+              `[ADMIN] Failed to send message to user ID ${session.target_user_id}: ${e}`
+            );
           }
           session.step = "menu";
+          break;
+
+        case "send_message_all_step1":
+          try {
+            const broadcastText = update.message?.text;
+            const users = await WebhookService.getAllUsers();
+            if (!users || users.length === 0) {
+              await WebhookController.sendMessage(
+                ADMIN_ID,
+                "❌ No users found in the database."
+              );
+              logger.info("[ADMIN] No users found in database.");
+              session.step = "menu";
+              break;
+            }
+
+            let successCount = 0;
+
+            // Option A (safe but slower): sequential
+            for (const user of users) {
+              try {
+                await WebhookController.sendMessage(
+                  user.telegramId,
+                  broadcastText
+                );
+                successCount++;
+              } catch (e) {
+                logger.error(
+                  `[ADMIN] Failed to send message to user ID ${user.telegramId}: ${e}`
+                );
+              }
+            }
+
+            await WebhookController.sendMessage(
+              ADMIN_ID,
+              `✅ Message sent to ${successCount} users successfully!`
+            );
+            await WebhookController.sendMessage(
+              ADMIN_ID,
+              "📋 Admin Menu:",
+              adminMenuKeyboard
+            );
+            logger.info(
+              `[ADMIN] Broadcast message sent to ${successCount} users.`
+            );
+            session.step = "menu";
+          } catch (e) {
+            await WebhookController.sendMessage(
+              ADMIN_ID,
+              `❌ Failed to send broadcast: ${e}`
+            );
+            logger.error(`[ADMIN] Failed to send broadcast: ${e}`);
+            session.step = "menu";
+          }
           break;
       }
     }
@@ -263,7 +324,7 @@ Here’s how it works:
           break;
 
         case "users_info":
-          const users = await WebhookService.getAllUsers();    
+          const users = await WebhookService.getAllUsers();
           if (!users) {
             await WebhookController.sendMessage(
               ADMIN_ID,
@@ -271,19 +332,24 @@ Here’s how it works:
             );
             logger.info("[ADMIN] No users found in database.");
             break;
-          }      
+          }
           await WebhookController.sendMessage(
             ADMIN_ID,
-            `👥 Total Users: ${users.length}\n\n` + 
-            users.map((user, index) =>
-              `${index + 1}. '${user.telegramId}' (@${user.username || "N/A"}) \n   - Yellow Tickets: ${user.yellowTickets}`
-            ).join("\n")
+            `👥 Total Users: ${users.length}\n\n` +
+              users
+                .map(
+                  (user, index) =>
+                    `${index + 1}. '${user.telegramId}' (@${
+                      user.username || "N/A"
+                    }) \n   - Yellow Tickets: ${user.yellowTickets}`
+                )
+                .join("\n")
           );
           await WebhookController.sendMessage(
-              ADMIN_ID,
-              "📋 Admin Menu:",
-              adminMenuKeyboard
-            );
+            ADMIN_ID,
+            "📋 Admin Menu:",
+            adminMenuKeyboard
+          );
           logger.info("[ADMIN] Displayed users info.");
           break;
 
@@ -293,6 +359,15 @@ Here’s how it works:
           await WebhookController.sendMessage(
             ADMIN_ID,
             "✉️ Enter the target User ID:"
+          );
+          break;
+        
+        case "send_message_all":
+          session.step = "send_message_all_step1";
+          adminSessions[ADMIN_ID] = session;
+          await WebhookController.sendMessage(
+            ADMIN_ID,
+            "✍️ Please send me the message you want to broadcast to all users."
           );
           break;
 

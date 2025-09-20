@@ -80,7 +80,7 @@ export class AppController {
       const userRepo = AppDataSource.getRepository(User);
       let orderField: keyof User;
       switch (type) {
-        case "wales":
+        case "whales":
           orderField = "totalTicketsBought";
           break;
         case "referrals":
