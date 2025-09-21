@@ -92,6 +92,11 @@ export class WebhookService {
           data: `The total tickets should be more than already soled tickets. soledTickets: ${activeTournament.ticketsSold}`,
           status: false,
         };
+      if (tournamentData.ton <= 0 || tournamentData.star <= 0)
+        return {
+          data: "TON and Star prices must be greater than zero",
+          status: false,
+        };
       activeTournament.ton = tournamentData.ton;
       activeTournament.star = tournamentData.star;
       activeTournament.totalTickets = tournamentData.tickets;

@@ -188,6 +188,11 @@ Here’s how it works:
               "❌ No active tournament found."
             );
             session.step = "menu";
+            await WebhookController.sendMessage(
+              ADMIN_ID,
+              "📋 Admin Menu:",
+              adminMenuKeyboard
+            );
             logger.info("[ADMIN] No active tournament found during edit.");
             break;
           }
@@ -207,6 +212,11 @@ Here’s how it works:
             logger.info(`[ADMIN] ${res?.data}`);
           }
           session.step = "menu";
+          await WebhookController.sendMessage(
+              ADMIN_ID,
+              "📋 Admin Menu:",
+              adminMenuKeyboard
+            );
           break;
 
         // Send Message Steps
