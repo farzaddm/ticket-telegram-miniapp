@@ -29,7 +29,7 @@ BACKEND_URL=
 
 # 🤖 Telegram Bot
 BOT_TOKEN=
-TELEGRAM_WEBHOOK_SECRET=supersecret
+TELEGRAM_WEBHOOK_SECRET=
 ADMIN_ID=
 
 # 💎 TON Integration
