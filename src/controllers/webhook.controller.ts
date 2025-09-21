@@ -1,6 +1,7 @@
 import { Request, Response } from "express";
 import logger from "../utils/logger";
 import { WebhookService } from "../services/webhook.service";
+import axios from "axios";
 
 const WEBHOOK_SECRET = process.env.TELEGRAM_WEBHOOK_SECRET;
 const BOT_TOKEN = process.env.BOT_TOKEN!;
@@ -406,8 +407,28 @@ Here’s how it works:
         }
       );
     }
-
+    
     // --- 4. Handle payments (Stars) ---
+    // STEP 1: Handle pre-checkout query
+    if (update.pre_checkout_query) {
+      const queryId = update.pre_checkout_query.id;
+
+      try {
+        // Always answer pre-checkout query within 10 seconds
+        await axios.post(`https://api.telegram.org/bot${BOT_TOKEN}/answerPreCheckoutQuery`, {
+          pre_checkout_query_id: queryId,
+          ok: true,
+        });
+
+        logger.info(`[STARS_WEBHOOK] Pre-checkout query ${queryId} approved.`);
+      } catch (err) {
+        logger.error(`[STARS_WEBHOOK] Failed to answer pre-checkout query: ${err}`);
+      }
+
+      return res.sendStatus(200);
+    }
+
+    // STEP 2: Handle successful payment
     if (update.message?.successful_payment) {
       const { invoice_payload } = update.message.successful_payment;
       const purchaseId = invoice_payload;
