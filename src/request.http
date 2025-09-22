@@ -16,7 +16,7 @@ GET https://www.tournamentgift.com/api/app/leaderboard/12?type=wales&limit=3
 GET http://localhost:3001/api/user/12/buy?currency=stars&count=4
 
 ### but ticket ton (get payment link)
-GET http://localhost:3001/api/user/12/buy?currency=ton&count=6
+GET http://localhost:3001/api/user/1172848565/buy?currency=ton&count=6
 
 ### verify ton payment
 GET http://localhost:3001/api/user/verify/cb01e1c3-e378-4269-beca-7a73077b7110?status=paid

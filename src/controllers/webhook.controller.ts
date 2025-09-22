@@ -175,13 +175,13 @@ Here’s how it works:
           break;
 
         case "edit_tournament_step2":
-          session.ton = parseInt(update.message.text);
+          session.ton = parseFloat(update.message.text);
           session.step = "edit_tournament_step3";
           await WebhookController.sendMessage(ADMIN_ID, "⭐ Enter Star value:");
           break;
 
         case "edit_tournament_step3":
-          const star = parseInt(update.message.text);
+          const star = parseFloat(update.message.text);
           const activeTournament = await WebhookService.findActiveTournament();
           if (!activeTournament) {
             await WebhookController.sendMessage(

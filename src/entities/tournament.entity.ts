@@ -23,10 +23,10 @@ export class Tournament {
   @Column({ default: 0 })
   ticketsSold!: number;
 
-  @Column({ default: 1 })
+  @Column({ type: "float", default: 1 })
   ton!: number;
 
-  @Column({ default: 222 })
+  @Column({ type: "float", default: 222 })
   star!: number;
 
   @Column({ default: false})
