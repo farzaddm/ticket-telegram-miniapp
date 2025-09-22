@@ -1,11 +1,9 @@
 import { AppDataSource } from "../data-source";
-import {
-  CurrencyType,
-} from "../entities/purchase.entity";
+import { CurrencyType, Purchase } from "../entities/purchase.entity";
 import { Tournament, tournamentStatus } from "../entities/tournament.entity";
 import logger from "../utils/logger";
 import { Address } from "ton";
-import { beginCell } from "@ton/ton";
+import { beginCell, Cell } from "@ton/ton";
 
 const BOT_TOKEN = process.env.BOT_TOKEN!;
 const TON_WALLET = process.env.TON_WALLET!; // treasury wallet address (public)
@@ -96,5 +94,97 @@ export class PaymentService {
       return this.createTonLink(orderId, count);
     }
     throw new Error("Unsupported currency");
+  }
+
+  public async verifyTonPayment(purchaseId: string) {
+    console.log(
+      `[VERIFY TON] wallet: ${TON_WALLET}, purchaseId: ${purchaseId}`
+    );
+
+    const url = `https://tonapi.io/v2/blockchain/accounts/${TON_WALLET}/transactions`;
+    const TON_API_KEY = process.env.TON_API_KEY;
+
+    try {
+      const response = await fetch(url, {
+        method: "GET",
+        headers: {
+          Authorization: `Bearer ${TON_API_KEY}`,
+        },
+      });
+
+      if (!response.ok) {
+        const errorData = await response.json();
+        logger.error(
+          `[PAYMENT_SERVICE] Failed to fetch TON transactions: ${errorData.message}`
+        );
+        throw new Error(
+          `HTTP error! status: ${response.status}, message: ${errorData.message}`
+        );
+      }
+
+      const data = await response.json();
+      logger.info(`response data: ${JSON.stringify(data)}`);
+
+      // Load the purchase record (ticket count etc.)
+      const purchaseRepo = AppDataSource.getRepository(Purchase);
+      const purchase = await purchaseRepo.findOne({
+        where: { id: purchaseId },
+      });
+      if (!purchase) {
+        logger.error(`[PAYMENT_SERVICE] Purchase not found: ${purchaseId}`);
+        return false;
+      }
+
+      const requiredAmountNanoTon = purchase.ticketCount * 1e9; // 1 TON = 1e9 nanoTONs
+
+      // check each transaction
+      for (const tx of data.transactions) {
+        try {
+          const value = Number(tx.in_msg?.value ?? 0);
+          if (value < requiredAmountNanoTon) continue;
+
+          const destAddr = Address.parse(tx.in_msg?.destination?.address);
+          const walletAddr = Address.parse(TON_WALLET);
+          if (!destAddr.equals(walletAddr)) continue;
+
+          logger.info(`value: ${value}`);
+          logger.info(`dest: ${destAddr}`);
+
+          // decode comment payload if exists
+          let comment: string | undefined;
+
+          if (tx.in_msg?.decoded_op_name === "text_comment") {
+            comment = tx.in_msg?.decoded_body?.text;
+          } else if (tx.in_msg?.raw_body) {
+            try {
+              const cell = Cell.fromBoc(Buffer.from(tx.in_msg.raw_body, "base64"))[0];
+              const slice = cell.beginParse();
+              const op = slice.loadUint(32);
+              if (op === 0) comment = slice.loadStringTail();
+            } catch (err) {
+              console.error("Failed to decode raw_body", err);
+            }
+          }
+
+          if (comment === purchaseId) {
+            console.log("[PAYMENT_SERVICE] Found transaction for purchase",purchaseId,tx.hash);
+            return true;
+          }
+        } catch (err) {
+          console.error(`[PAYMENT_SERVICE] Error decoding transaction:`, err);
+          continue;
+        }
+      }
+
+      logger.info(
+        `[PAYMENT_SERVICE] TON payment verification failed for purchase ${purchaseId}`
+      );
+      return false;
+    } catch (error: any) {
+      logger.error(
+        `[PAYMENT_SERVICE] Failed to verify TON payment: ${error.message}`
+      );
+      return false;
+    }
   }
 }

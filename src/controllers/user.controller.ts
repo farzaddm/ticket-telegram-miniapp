@@ -145,8 +145,15 @@ export class UserController {
         return res.json({ status: "paid" });
       }
 
-      if (purchase.currency === CurrencyType.TON && purchase.status === PurchaseStatus.PENDING) {
+      if (
+        purchase.currency === CurrencyType.TON &&
+        purchase.status === PurchaseStatus.PENDING
+      ) {
         if (status === "paid") {
+          const isPaid = await paymentService.verifyTonPayment(purchaseId);
+          if (!isPaid)
+            return res.status(422).json({ message: "Payment not completed" });
+
           purchase.status = PurchaseStatus.PAID;
           await purchaseRepo.save(purchase);
 
@@ -170,7 +177,7 @@ export class UserController {
           logger.info(
             `[VERIFY_TON_PAYMENT] Purchase ID ${purchaseId} marked as PAID and user ${user?.telegramId} updated.`
           );
-          return res.json({ status: "paid" });
+          return res.status(200).json({ status: "paid" });
         }
 
         if (status === "failed") {

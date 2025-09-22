@@ -19,4 +19,5 @@ GET http://localhost:3001/api/user/12/buy?currency=stars&count=4
 GET http://localhost:3001/api/user/12/buy?currency=ton&count=6
 
 ### verify ton payment
-GET http://localhost:3001/api/user/verify/517d8b59-2c08-4ad2-bc8e-7910ab9575f1
+GET http://localhost:3001/api/user/verify/cb01e1c3-e378-4269-beca-7a73077b7110?status=paid
+
