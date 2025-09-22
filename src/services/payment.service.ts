@@ -79,14 +79,8 @@ export class PaymentService {
     };
   }
 
-  async createPaymentLink(
-    orderId: string,
-    currency: CurrencyType,
-    count: number
-  ) {
-    logger.info(
-      `[PAYMENT_SERVICE] Creating payment link for order ID: ${orderId} with currency: ${currency}`
-    );
+  async createPaymentLink(orderId: string,currency: CurrencyType,count: number) {
+    logger.info(`[PAYMENT_SERVICE] Creating payment link for order ID: ${orderId} with currency: ${currency}`);
     if (currency === CurrencyType.STARS) {
       return this.createStarsInvoice(orderId, count);
     }
@@ -97,8 +91,8 @@ export class PaymentService {
   }
 
   public async verifyTonPayment(purchaseId: string) {
-    console.log(
-      `[VERIFY TON] wallet: ${TON_WALLET}, purchaseId: ${purchaseId}`
+    logger.info(
+      `[VERIFY_TON] wallet: ${TON_WALLET}, purchaseId: ${purchaseId}`
     );
 
     const url = `https://tonapi.io/v2/blockchain/accounts/${TON_WALLET}/transactions`;
@@ -115,23 +109,20 @@ export class PaymentService {
       if (!response.ok) {
         const errorData = await response.json();
         logger.error(
-          `[PAYMENT_SERVICE] Failed to fetch TON transactions: ${errorData.message}`
+          `[VERIFY_TON] Failed to fetch TON transactions: ${errorData.message}`
         );
         throw new Error(
           `HTTP error! status: ${response.status}, message: ${errorData.message}`
         );
       }
-
       const data = await response.json();
-      logger.info(`response data: ${JSON.stringify(data)}`);
 
-      // Load the purchase record (ticket count etc.)
       const purchaseRepo = AppDataSource.getRepository(Purchase);
       const purchase = await purchaseRepo.findOne({
         where: { id: purchaseId },
       });
       if (!purchase) {
-        logger.error(`[PAYMENT_SERVICE] Purchase not found: ${purchaseId}`);
+        logger.error(`[VERIFY_TON] Purchase not found: ${purchaseId}`);
         return false;
       }
 
@@ -146,9 +137,6 @@ export class PaymentService {
           const destAddr = Address.parse(tx.in_msg?.destination?.address);
           const walletAddr = Address.parse(TON_WALLET);
           if (!destAddr.equals(walletAddr)) continue;
-
-          logger.info(`value: ${value}`);
-          logger.info(`dest: ${destAddr}`);
 
           // decode comment payload if exists
           let comment: string | undefined;
@@ -167,22 +155,22 @@ export class PaymentService {
           }
 
           if (comment === purchaseId) {
-            console.log("[PAYMENT_SERVICE] Found transaction for purchase",purchaseId,tx.hash);
+            logger.info("[VERIFY_TON] Found transaction for purchase",purchaseId,tx.hash);
             return true;
           }
         } catch (err) {
-          console.error(`[PAYMENT_SERVICE] Error decoding transaction:`, err);
+          console.error(`[VERIFY_TON] Error decoding transaction:`, err);
           continue;
         }
       }
 
       logger.info(
-        `[PAYMENT_SERVICE] TON payment verification failed for purchase ${purchaseId}`
+        `[VERIFY_TON] TON payment verification failed for purchase ${purchaseId}`
       );
       return false;
     } catch (error: any) {
       logger.error(
-        `[PAYMENT_SERVICE] Failed to verify TON payment: ${error.message}`
+        `[VERIFY_TON] Failed to verify TON payment: ${error.message}`
       );
       return false;
     }

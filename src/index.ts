@@ -20,8 +20,9 @@ const app = express();
 const server = http.createServer(app);
 
 const io = new Server(server, {
+  path: "/api/socket.io",
   cors: {
-    origin: "*", // in prod: set to your frontend domain
+    origin: process.env.FRONTEND_URL, // in prod: set to your frontend domain
   },
 });
 
@@ -30,7 +31,7 @@ export async function broadcastTournamentState() {
   const repo = AppDataSource.getRepository(Tournament);
   const tournament = await repo.findOne({ where: { status: tournamentStatus.ACTIVE } });
   if (!tournament) return;
-  logger.info(`[BROADCAST] Broadcasting tournament state: ${tournament.ticketsSold}/${tournament.totalTickets} tickets sold.`);
+  logger.info(`[WEBSOCKET] Broadcasting tournament state: ${tournament.ticketsSold}/${tournament.totalTickets} tickets sold.`);
 
   io.emit("tournamentState", {
     totalTickets: tournament.totalTickets,
@@ -40,13 +41,13 @@ export async function broadcastTournamentState() {
 
 // Handle socket connections
 io.on("connection", async (socket) => {
-  console.log("Client connected:", socket.id);
+  logger.info("[WEBSOCKET] Client connected:", socket.id);
 
   // Send current state immediately
   await broadcastTournamentState();
 
   socket.on("disconnect", () => {
-    console.log("Client disconnected:", socket.id);
+    logger.info("[WEBSOCKET] Client disconnected:", socket.id);
   });
 });
 
@@ -56,7 +57,7 @@ app.use(morgan("dev"));
 app.use(express.json());
 app.use(
   cors({
-    origin: "*",
+    origin: process.env.FRONTEND_URL,
     methods: ["GET", "POST", "PUT","PATCH", "DELETE", "OPTIONS"],
     allowedHeaders: ["Content-Type", "Authorization"],
     credentials: true,
@@ -70,9 +71,9 @@ setupSwagger(app);
 const PORT = process.env.PORT || 3000;
 AppDataSource.initialize()
   .then(() => {
-    logger.info("Database connected...");
+    logger.info("[INDEX] Database connected...");
     server.listen(PORT, () => {
-      logger.info(`🚀 Server running at http://localhost:${PORT}`);
+      logger.info(`[INDEX] 🚀 Server running at http://localhost:${PORT}`);
     });
 
 
@@ -83,5 +84,5 @@ AppDataSource.initialize()
     });
   })
   .catch((err) => {
-    logger.error("❌ Error during Data Source initialization:", err);
+    logger.error("[INDEX] ❌ Error during Data Source initialization:", err);
   });
