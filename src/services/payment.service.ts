@@ -126,8 +126,11 @@ export class PaymentService {
         return false;
       }
 
-      const requiredAmountNanoTon = purchase.ticketCount * 1e9; // 1 TON = 1e9 nanoTONs
+      const currentTournament = await AppDataSource.getRepository(Tournament).findOne({
+        where: { status: tournamentStatus.ACTIVE },
+      });
 
+      const requiredAmountNanoTon = purchase.ticketCount * 1e9 * currentTournament!.ton;
       // check each transaction
       for (const tx of data.transactions) {
         try {
