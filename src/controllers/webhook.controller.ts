@@ -214,10 +214,10 @@ Here’s how it works:
           }
           session.step = "menu";
           await WebhookController.sendMessage(
-              ADMIN_ID,
-              "📋 Admin Menu:",
-              adminMenuKeyboard
-            );
+            ADMIN_ID,
+            "📋 Admin Menu:",
+            adminMenuKeyboard
+          );
           break;
 
         // Send Message Steps
@@ -279,11 +279,11 @@ Here’s how it works:
             // Option A (safe but slower): sequential
             for (const user of users) {
               try {
-                await WebhookController.sendMessage(
+                const hasSent = await WebhookController.sendMessage(
                   user.telegramId,
                   broadcastText
                 );
-                successCount++;
+                if (hasSent) successCount++;
               } catch (e) {
                 logger.error(
                   `[ADMIN] Failed to send message to user ID ${user.telegramId}: ${e}`
@@ -372,7 +372,7 @@ Here’s how it works:
             "✉️ Enter the target User ID:"
           );
           break;
-        
+
         case "send_message_all":
           session.step = "send_message_all_step1";
           adminSessions[ADMIN_ID] = session;
@@ -407,7 +407,7 @@ Here’s how it works:
         }
       );
     }
-    
+
     // --- 4. Handle payments (Stars) ---
     // STEP 1: Handle pre-checkout query
     if (update.pre_checkout_query) {
@@ -415,14 +415,19 @@ Here’s how it works:
 
       try {
         // Always answer pre-checkout query within 10 seconds
-        await axios.post(`https://api.telegram.org/bot${BOT_TOKEN}/answerPreCheckoutQuery`, {
-          pre_checkout_query_id: queryId,
-          ok: true,
-        });
+        await axios.post(
+          `https://api.telegram.org/bot${BOT_TOKEN}/answerPreCheckoutQuery`,
+          {
+            pre_checkout_query_id: queryId,
+            ok: true,
+          }
+        );
 
         logger.info(`[STARS_WEBHOOK] Pre-checkout query ${queryId} approved.`);
       } catch (err) {
-        logger.error(`[STARS_WEBHOOK] Failed to answer pre-checkout query: ${err}`);
+        logger.error(
+          `[STARS_WEBHOOK] Failed to answer pre-checkout query: ${err}`
+        );
       }
 
       return res.sendStatus(200);
@@ -474,7 +479,13 @@ Here’s how it works:
     );
 
     const data = await res.json();
-    if (!data.ok) logger.error("[SEND_MESSAGE] Telegram error:", data);
+    console.log(data);
+
+    if (!data.ok) {
+      logger.error(`[SEND_MESSAGE] Telegram error: ${data.description}`);
+      return false;
+    }
+    return true;
   }
 
   private static async sendPhoto(
@@ -499,6 +510,6 @@ Here’s how it works:
       }
     );
     const data = await res.json();
-    if (!data.ok) logger.error("[SEND_PHOTO] Telegram error:", data);
+    if (!data.ok) logger.error(`[SEND_PHOTO] Telegram error: ${data.description}`);
   }
 }
