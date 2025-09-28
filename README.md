@@ -55,3 +55,8 @@ The result should be:
 ```json
 {"ok":true,"result":true,"description":"Webhook was set"}
 ```
+## 🖼️ ER Schema
+
+The following diagram represents the **Entity–Relationship (ER) model** of database:
+
+![ER Diagram](er/tournament-mini-app.png)
